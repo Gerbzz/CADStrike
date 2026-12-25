@@ -1,0 +1,14 @@
+{
+  "id": "cadstrike",
+  "name": "CADStrike",
+  "repo": "Gerbzz/CADStrike",
+  "category": "CAD & Engineering",
+  "lane": "bucket_a",
+  "upstream": "https://github.com/storytold/cadcraft",
+  "upstream_commit": "2b505d02fd714ca60a0221af0cc5bd2a581531e9",
+  "stack": "Rust (eframe / egui / wgpu)",
+  "binary_name": "cadstrike.exe",
+  "portable_zip_pattern": "CADStrike-windows-x64.zip",
+  "appdata_dir": "%APPDATA%\\CADStrike",
+  "release_workflow": ".github/workflows/release-windows.yml"
+}

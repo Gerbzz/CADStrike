@@ -35,7 +35,7 @@ Install a Rust toolchain supporting edition 2024 and the Windows desktop prerequ
 
 The launcher always selects `foundation/Cargo.toml`, package and binary `cadstrike`, and a separate `foundation/target` directory. It embeds the checkout's Git revision using the desktop's existing build-identity hook; modified checkouts are marked `-dirty`. To pass desktop arguments, use `-AppArguments @('--sample')`. Cargo must be available on `PATH`; dependencies must already be cached for offline operation.
 
-On Windows the launcher requires successful icon/version-resource compilation with the installed Windows SDK resource compiler. It reports a build failure rather than starting an executable with missing Windows identity resources. Paths containing spaces and apostrophes, including the Room PC's user directory, are supported.
+On Windows the launcher requires successful icon/version-resource compilation with the installed Windows SDK resource compiler. It reports a build failure rather than starting an executable with missing Windows identity resources. Paths containing spaces and apostrophes in user directories are supported.
 
 For manual Cargo use, select the foundation workspace explicitly:
 

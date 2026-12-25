@@ -3,11 +3,11 @@
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 
-/// The marker file a portable copy ships beside `cadcraft.exe`.
+/// The marker file a portable copy ships beside `cadstrike.exe`.
 pub(crate) const PORTABLE_MARKER: &str = "portable.txt";
 
 /// The settings folder a portable copy keeps beside the executable.
-pub(crate) const PORTABLE_DATA_DIR: &str = "CADCraftData";
+pub(crate) const PORTABLE_DATA_DIR: &str = "CADStrikeData";
 
 /// The marker path, when `dir` holds a marker file (not a directory of that name).
 pub(crate) fn portable_marker(dir: &Path) -> Option<PathBuf> {
@@ -65,7 +65,7 @@ mod tests {
         assert_eq!(directory_in(&temp.0).unwrap(), None);
         std::fs::create_dir(temp.0.join("portable.txt")).unwrap();
         assert_eq!(directory_in(&temp.0).unwrap(), None);
-        assert!(!temp.0.join("CADCraftData").exists());
+        assert!(!temp.0.join("CADStrikeData").exists());
     }
 
     #[test]
@@ -73,7 +73,7 @@ mod tests {
         let temp = Temp::new("settings-é");
         std::fs::write(temp.0.join("portable.txt"), "").unwrap();
         let data = directory_in(&temp.0).unwrap().unwrap();
-        assert_eq!(data, temp.0.join("CADCraftData"));
+        assert_eq!(data, temp.0.join("CADStrikeData"));
         assert_eq!(std::fs::read_dir(&data).unwrap().count(), 0);
         std::fs::write(data.join("workspace.json"), "existing settings").unwrap();
         assert_eq!(directory_in(&temp.0).unwrap(), Some(data.clone()));
@@ -84,7 +84,7 @@ mod tests {
     fn blocked_data_folder_is_an_error() {
         let temp = Temp::new("blocked");
         std::fs::write(temp.0.join("portable.txt"), "").unwrap();
-        std::fs::write(temp.0.join("CADCraftData"), "a file blocks the directory").unwrap();
+        std::fs::write(temp.0.join("CADStrikeData"), "a file blocks the directory").unwrap();
         assert!(directory_in(&temp.0).is_err());
     }
 

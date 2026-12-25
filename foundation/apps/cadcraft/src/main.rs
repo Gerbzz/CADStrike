@@ -80,7 +80,7 @@ impl App {
         };
         if let Err(error) = result {
             if self.workspace_error.as_ref() != Some(&error) {
-                eprintln!("CADCraft workspace: {error}");
+                eprintln!("CADStrike workspace: {error}");
                 self.cad.set_status(format!("Workspace could not be saved: {error}"));
                 self.workspace_error = Some(error);
             }
@@ -292,7 +292,7 @@ fn filters(pick: &Pick) -> Vec<(&'static str, Vec<&'static str>)> {
         Pick::Pdf => vec![(i18n::t("PDF files (PDF)"), vec!["pdf"]), (i18n::t("All files"), vec!["*"])],
         Pick::Save(name) => filters_for_save(name).iter().map(|(label, ext)| (i18n::t(label), vec![*ext])).collect(),
         Pick::PlotStyleOpen | Pick::PlotStyleSave(_) => {
-            vec![(i18n::t("CADCraft plot styles (JSON)"), vec!["json"]), (i18n::t("All files"), vec!["*"])]
+            vec![(i18n::t("CADStrike plot styles (JSON)"), vec!["json"]), (i18n::t("All files"), vec!["*"])]
         }
         Pick::Lisp(_) => vec![(i18n::t("AutoLISP (LSP)"), vec!["lsp"]), (i18n::t("All files"), vec!["*"])],
         Pick::Pgp(_) => vec![(i18n::t("Alias files (PGP)"), vec!["pgp"])],
@@ -486,13 +486,13 @@ fn refusal_dialog(flavor: build_flavor::BuildFlavor, desktop_session: bool, maco
 /// loop (Windows, X11/Wayland), and with the reason on standard error everywhere else: a headless
 /// runner must never wait for a modal, and on macOS one opened before the event loop never appears.
 fn report_launch_profile_error(error: &str) {
-    eprintln!("CADCraft launch profile: {error}");
+    eprintln!("CADStrike launch profile: {error}");
     let desktop_session = cfg!(windows)
         || cfg!(target_os = "macos")
         || (cfg!(target_os = "linux") && ["DISPLAY", "WAYLAND_DISPLAY"].into_iter().any(|key| std::env::var_os(key).is_some_and(|v| !v.is_empty())));
     if refusal_dialog(build_flavor::COMPILED, desktop_session, cfg!(target_os = "macos")) {
         if let Err(error) = initialize_nightly_process_identity() {
-            eprintln!("CADCraft launch profile: {error}");
+            eprintln!("CADStrike launch profile: {error}");
             return;
         }
         let _ = rfd::MessageDialog::new()
@@ -609,7 +609,7 @@ fn main() -> eframe::Result {
     // the nightly profile is not part of the protocol.
     let control_port = if is_nightly() {
         if control_port.is_some() {
-            eprintln!("CADCraft Nightly: the control server is off in this channel; the option is ignored");
+            eprintln!("CADStrike Nightly: the control server is off in this channel; the option is ignored");
         }
         None
     } else {
@@ -645,7 +645,7 @@ fn main() -> eframe::Result {
         match nightly_session::Session::begin_with_health(launch_profile::current().root(), built_version(), option_env!("CADCRAFT_BUILD_SHA")) {
             Ok((watch, unavailable)) => {
                 if unavailable {
-                    log::warn!("another CADCraft Nightly holds this profile's session lease; this window keeps no health record");
+                    log::warn!("another CADStrike Nightly holds this profile's session lease; this window keeps no health record");
                 }
                 let unclean = watch.as_ref().is_some_and(nightly_session::Session::previous_unclean);
                 (std::sync::Arc::new(std::sync::Mutex::new(watch)), unclean)
@@ -656,7 +656,7 @@ fn main() -> eframe::Result {
             }
         };
     if previous_unclean {
-        log::warn!("the previous CADCraft Nightly ended without finishing its session record");
+        log::warn!("the previous CADStrike Nightly ended without finishing its session record");
     }
     if let Some(dir) = &vars.config_dir {
         cadcraft_ui_egui::fault::install_report_hook(dir.join(cadcraft_ui_egui::fault::REPORT_DIR));
@@ -744,7 +744,7 @@ fn main() -> eframe::Result {
             // it, so nothing after `run_native` can be relied on there.
             app.services.at_exit = Some(Box::new(move || nightly_session::finish_once(&exit_watch, previous_unclean)));
             if previous_unclean {
-                app.set_status("CADCraft Nightly ended unexpectedly last time; your drawings were recovered where autosave had them.");
+                app.set_status("CADStrike Nightly ended unexpectedly last time; your drawings were recovered where autosave had them.");
             }
             // File dialogs are sheets on macOS: a modal loop inside the event handler crashes the
             // app when the dialog is resized (#1527).
@@ -778,7 +778,7 @@ fn main() -> eframe::Result {
             #[cfg(target_os = "macos")]
             app.set_native_menus(vars.no_native_menu != Switch::On);
             if let Some(error) = &workspace_error {
-                eprintln!("CADCraft workspace: {error}");
+                eprintln!("CADStrike workspace: {error}");
                 app.set_status(error);
             }
             app.system_languages = vars.locale.map(|s| vec![s]).unwrap_or_else(|| sys_locale::get_locales().collect());

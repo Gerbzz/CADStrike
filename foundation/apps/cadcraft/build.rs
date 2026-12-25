@@ -43,8 +43,8 @@ fn main() {
     let icon = std::path::PathBuf::from(std::env::var_os("OUT_DIR").expect("Cargo supplies OUT_DIR")).join("cadstrike.ico");
     std::fs::write(&icon, include_bytes!("../../../assets/branding/CADStrike.ico")).expect("write approved CADStrike icon");
     let mut res = winresource::WindowsResource::new();
-    // winresource 0.1.31 escapes apostrophes in paths, breaking rc.exe under paths like
-    // "Neil's Room". Emit the quoted RC ICON line directly, escaping only backslashes/quotes.
+    // winresource 0.1.31 escapes apostrophes in paths, breaking rc.exe under paths containing
+    // apostrophes (e.g., "User's Profile"). Emit the quoted RC ICON line directly, escaping only backslashes/quotes.
     let icon_path = icon.to_string_lossy().replace('\\', "\\\\").replace('"', "\"\"");
     res.append_rc_content(&format!("1 ICON \"{icon_path}\"\n"));
     res.set("ProductName", if nightly { "CADStrike Nightly" } else { "CADStrike" })

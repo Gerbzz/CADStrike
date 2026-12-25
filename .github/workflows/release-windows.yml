@@ -1,0 +1,185 @@
+name: Release Windows
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-windows-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-windows-x64:
+    name: Build CADStrike Windows x64
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      CARGO_BUILD_JOBS: '2'
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_RELEASE_DEBUG: '0'
+      CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: '-C target-feature=+crt-static'
+      CADCRAFT_BUILD_CHANNEL: 'stable'
+      CADCRAFT_REQUIRE_WINRES: '1'
+      CADCRAFT_BUILD_SHA: ${{ github.sha }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Restore Cargo cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: foundation -> foundation/target
+          cache-on-failure: false
+
+      - name: Verify approved branding contract
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Check branding assets
+        shell: pwsh
+        run: |
+          python -m pip install Pillow==12.3.0
+          python scripts/check_approved_branding.py
+
+      - name: Build CADStrike release binary (Windows x64)
+        shell: pwsh
+        run: |
+          cargo build --release --locked `
+            --manifest-path foundation/Cargo.toml `
+            --package cadstrike `
+            --bin cadstrike `
+            --target x86_64-pc-windows-msvc `
+            --target-dir foundation/target
+
+      - name: Verify binary headers and Windows identity
+        shell: pwsh
+        run: |
+          $exe = Join-Path $PWD 'foundation/target/x86_64-pc-windows-msvc/release/cadstrike.exe'
+          if (-not (Test-Path -LiteralPath $exe)) { throw "Missing release binary: $exe" }
+
+          $bytes = [System.IO.File]::ReadAllBytes($exe)
+          $peOffset = [BitConverter]::ToInt32($bytes, 0x3C)
+          $machine = [BitConverter]::ToUInt16($bytes, $peOffset + 4)
+          $subsystem = [BitConverter]::ToUInt16($bytes, $peOffset + 0x5C)
+          if ($machine -ne 0x8664) { throw "Unexpected PE machine 0x$('{0:X}' -f $machine); expected 0x8664 (x64)" }
+          if ($subsystem -ne 2) { throw "Unexpected PE subsystem $subsystem; expected 2 (Windows GUI)" }
+
+          $info = (Get-Item -LiteralPath $exe).VersionInfo
+          if ($info.ProductName -ne 'CADStrike') { throw "Unexpected ProductName: $($info.ProductName)" }
+          if ($info.OriginalFilename -ne 'cadstrike.exe') { throw "Unexpected OriginalFilename: $($info.OriginalFilename)" }
+
+          Write-Host "Verified PE x64 GUI subsystem, ProductName=$($info.ProductName), FileVersion=$($info.FileVersion)"
+
+      - name: Package portable ZIP and build manifest
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $target = 'x86_64-pc-windows-msvc'
+          $exeName = 'cadstrike.exe'
+          $zipName = 'CADStrike-windows-x64.zip'
+          $exe = Join-Path $PWD "foundation/target/$target/release/$exeName"
+          $dist = Join-Path $PWD 'dist'
+          $stage = Join-Path $PWD 'dist/stage'
+          Remove-Item -Recurse -Force $dist -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+
+          # Copy executable and portable mode marker
+          Copy-Item -LiteralPath $exe -Destination (Join-Path $stage $exeName)
+          Set-Content -LiteralPath (Join-Path $stage 'portable.txt') -Encoding Ascii `
+            -Value 'CADStrike portable mode: settings and logs are stored in CADStrikeData beside the executable.'
+
+          # Copy docs and required license / attribution notices (including MPL-2.0 acadrust)
+          foreach ($doc in 'README.md', 'PROJECT.md') {
+            if (Test-Path -LiteralPath $doc) { Copy-Item -LiteralPath $doc -Destination $stage }
+          }
+          foreach ($f in 'LICENSE-MIT', 'LICENSE-APACHE', 'NOTICE', 'ATTRIBUTION.md', 'STRIKE-REDISTRIBUTION-NOTES.md') {
+            $p = Join-Path 'foundation' $f
+            if (Test-Path -LiteralPath $p) { Copy-Item -LiteralPath $p -Destination $stage }
+          }
+          if (Test-Path -LiteralPath 'foundation/licenses') {
+            Copy-Item -LiteralPath 'foundation/licenses' -Destination (Join-Path $stage 'licenses') -Recurse
+          }
+          $brandingDir = Join-Path $stage 'branding'
+          New-Item -ItemType Directory -Force -Path $brandingDir | Out-Null
+          Copy-Item -LiteralPath 'assets/branding/CADStrike.png', 'assets/branding/provenance.json' -Destination $brandingDir
+
+          # Compress staged contents flat at archive root
+          $zipPath = Join-Path $dist $zipName
+          Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zipPath -CompressionLevel Optimal
+
+          # Read workspace version from foundation/Cargo.toml
+          $version = $null
+          $inWorkspacePkg = $false
+          foreach ($line in Get-Content -LiteralPath 'foundation/Cargo.toml') {
+            if ($line -match '^\s*\[') { $inWorkspacePkg = ($line.Trim() -eq '[workspace.package]'); continue }
+            if ($inWorkspacePkg -and $line -match '^\s*version\s*=\s*"([^"]+)"') { $version = $Matches[1]; break }
+          }
+          if (-not $version) { throw 'Could not read [workspace.package] version from foundation/Cargo.toml' }
+
+          $binHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $exe).Hash.ToLowerInvariant()
+          $zipHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $zipPath).Hash.ToLowerInvariant()
+          $manifest = [ordered]@{
+            app_id = 'cadstrike'
+            name = 'CADStrike'
+            repo = 'Gerbzz/CADStrike'
+            version = $version
+            tag = if ($env:GITHUB_REF -like 'refs/tags/*') { $env:GITHUB_REF -replace '^refs/tags/', '' } else { $null }
+            commit = $env:GITHUB_SHA
+            target = $target
+            binary_name = $exeName
+            binary_size_bytes = (Get-Item -LiteralPath $exe).Length
+            binary_sha256 = $binHash
+            archive_name = $zipName
+            archive_size_bytes = (Get-Item -LiteralPath $zipPath).Length
+            archive_sha256 = $zipHash
+            built_at_utc = (Get-Date).ToUniversalTime().ToString('o')
+          }
+          $manifestPath = Join-Path $dist 'build-manifest.json'
+          $manifest | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $manifestPath -Encoding utf8
+
+          Write-Host (Get-Content -LiteralPath $manifestPath -Raw)
+
+      - name: Upload Windows release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: CADStrike-windows-x64
+          path: |
+            dist/CADStrike-windows-x64.zip
+            dist/build-manifest.json
+          if-no-files-found: error
+          retention-days: 30
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: build-windows-x64
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download release artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: CADStrike-windows-x64
+          path: dist
+
+      - name: Publish release assets
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/CADStrike-windows-x64.zip
+            dist/build-manifest.json
+          generate_release_notes: true

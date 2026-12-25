@@ -164,9 +164,9 @@ mod tests {
         std::fs::create_dir_all(&exe).unwrap();
         std::fs::write(exe.join("portable.txt"), "").unwrap();
         let vars = Env::from_vars_and_exe(env(&[("APPDATA", "/profile")]), Some(&exe));
-        assert_eq!(vars.config_dir, Some(exe.join("CADCraftData")));
+        assert_eq!(vars.config_dir, Some(exe.join("CADStrikeData")));
         let storage_file = vars.portable_storage_file.unwrap();
-        assert_eq!(storage_file, exe.join("CADCraftData").join("app.ron"));
+        assert_eq!(storage_file, exe.join("CADStrikeData").join("app.ron"));
         assert_eq!(storage_file.parent(), vars.config_dir.as_deref());
         std::fs::write(&storage_file, r#"{"window":"saved window state"}"#).unwrap();
         let restarted = Env::from_vars_and_exe(env(&[("APPDATA", "/profile")]), Some(&exe));
@@ -184,7 +184,7 @@ mod tests {
             let vars = Env::from_vars_and_exe(env(&[(CONFIG_DIR, value)]), Some(&exe));
             assert_eq!(vars.config_dir, (!value.trim().is_empty()).then(|| PathBuf::from(value)));
             assert_eq!(vars.portable_storage_file, None);
-            assert!(!exe.join("CADCraftData").exists());
+            assert!(!exe.join("CADStrikeData").exists());
         }
         std::fs::remove_dir_all(exe).unwrap();
     }

@@ -99,9 +99,7 @@ fn agents(app: &mut CadApp, ui: &mut egui::Ui) {
         // flag there is nothing to set here.
         hint(
             ui,
-            crate::tl!(
-                "AI apps reach the open CADCraft window once ArtCraft Launcher › Settings › AI agents is available on this computer. Until then they work with CADCraft without a window."
-            ),
+            crate::tl!("AI apps reach the open CADStrike window only when explicitly started with --control <port>. Otherwise they run headlessly."),
         );
         return;
     }
