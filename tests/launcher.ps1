@@ -29,7 +29,7 @@ try {
     Assert-Equal $plan.TargetDirectory $target 'Launcher must separate foundation and legacy output'
     Assert-Equal $plan.Package 'cadstrike' 'Launcher must select the donor desktop package'
     Assert-Equal $plan.Binary 'cadstrike' 'Launcher must select the donor desktop binary'
-    Assert-Equal $plan.DonorCommit 'c57879a5c8f5e3a6be574a820add5e28eb25e9b1' 'Plan must report the imported donor pin'
+    Assert-Equal $plan.DonorCommit '2b505d02fd714ca60a0221af0cc5bd2a581531e9' 'Plan must report the imported donor pin'
     Assert-Equal $env:CADCRAFT_BUILD_SHA 'test-prior-value' 'PlanOnly must preserve the caller environment'
     Assert-Equal $env:CADCRAFT_REQUIRE_WINRES 'test-prior-winres' 'PlanOnly must preserve the caller resource requirement'
 

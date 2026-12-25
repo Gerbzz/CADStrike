@@ -357,10 +357,10 @@ fn units(app: &mut CadApp, ctx: &egui::Context, open: &mut bool) {
 fn about(ctx: &egui::Context, open: &mut bool) {
     let t = Tokens::get();
     let tab_id = egui::Id::unique("about_tab");
-    egui::Window::new(crate::tl!("About CADCraft"))
-        .id(egui::Id::unique("About CADCraft"))
+    egui::Window::new(crate::tl!("About CADStrike"))
+        .id(egui::Id::unique("About CADStrike"))
         .open(open)
-        .default_size(vec2(820.0, 420.0))
+        .default_size(vec2(820.0, 440.0))
         .collapsible(false)
         .show(ctx, |ui| {
             let mut tab = ui.data_mut(|d| d.get_temp::<u8>(tab_id)).unwrap_or(0);
@@ -377,19 +377,52 @@ fn about(ctx: &egui::Context, open: &mut bool) {
                 1 => crate::credits::contributors_ui(ui),
                 2 => crate::credits::models_ui(ui),
                 _ => {
-                    // The channel name, so a Nightly bug report names the channel it came from.
+                    if let Some(logo) = cadstrike_about_logo(ctx) {
+                        ui.add(egui::Image::from_texture(&logo).fit_to_exact_size(vec2(88.0, 88.0)));
+                    }
                     ui.heading(crate::os_window::drawn_name());
                     ui.label(crate::tf!("Version {version}", version = build_version()));
-                    ui.label(crate::tl!("Computer-aided design and drafting: an open-source, clean-room CAD application written in pure Rust."));
+                    ui.label("Local 2D drafting app built on the CADCraft engine. Imported CADStrike parts currently retain only their editable 2D sketches.");
                     ui.add_space(6.0);
-                    ui.label(RichText::new(crate::tl!("One of the Crafting Apps by the ArtCraft team and community.")).color(t.text_dim));
-                    ui.hyperlink_to("getartcraft.com/apps/cadcraft", "https://getartcraft.com/apps/cadcraft");
-                    ui.hyperlink_to(crate::tl!("Join us on Discord"), "https://discord.gg/artcraft");
+                    ui.label(
+                        RichText::new(
+                            "Based on CADCraft. Original CADCraft code: copyright 2026 ArtCraft Team and contributors; MIT OR Apache-2.0. See bundled NOTICE and ATTRIBUTION.md.",
+                        )
+                        .color(t.text_dim),
+                    );
+                    ui.hyperlink_to("CADCraft upstream source", "https://github.com/storytold/cadcraft");
                     ui.add_space(6.0);
-                    ui.label(RichText::new(crate::tl!("MIT OR Apache-2.0. Not affiliated with Autodesk, Inc.")).small().color(t.text_faint));
+                    ui.label(RichText::new("The included acadrust DWG library is MPL-2.0. Not affiliated with Autodesk, Inc.").small().color(t.text_faint));
                 }
             }
         });
+}
+
+fn cadstrike_about_logo(ctx: &egui::Context) -> Option<egui::TextureHandle> {
+    let id = egui::Id::unique("cadstrike_approved_about_logo");
+    if let Some(logo) = ctx.data_mut(|data| data.get_temp::<egui::TextureHandle>(id)) {
+        return Some(logo);
+    }
+    let png = include_bytes!("../../../../assets/branding/CADStrike.png");
+    let rgba = image::load_from_memory_with_format(png, image::ImageFormat::Png).ok()?.to_rgba8();
+    let size = [rgba.width() as usize, rgba.height() as usize];
+    let logo = ctx.load_texture(
+        "CADStrike approved transparent logo",
+        egui::ColorImage::from_rgba_unmultiplied(size, rgba.as_raw()),
+        egui::TextureOptions::LINEAR,
+    );
+    ctx.data_mut(|data| data.insert_temp(id, logo.clone()));
+    Some(logo)
+}
+
+#[cfg(test)]
+#[test]
+fn approved_cadstrike_about_logo_has_transparent_corners() {
+    let png = include_bytes!("../../../../assets/branding/CADStrike.png");
+    let rgba = image::load_from_memory_with_format(png, image::ImageFormat::Png).expect("approved CADStrike logo decodes").to_rgba8();
+    assert_eq!(rgba.dimensions(), (512, 512));
+    assert_eq!(rgba.get_pixel(0, 0)[3], 0);
+    assert_eq!(rgba.get_pixel(511, 511)[3], 0);
 }
 
 /// Command Reference window; filters commands by id or label (English or translated) and starts the clicked command after closing the dialog.

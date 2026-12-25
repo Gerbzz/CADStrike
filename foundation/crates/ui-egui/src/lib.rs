@@ -8,11 +8,10 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 #![forbid(unsafe_code)]
 
-/// CADCraft as craft-update knows it, with its 128 px icon and accent colour: the update
-/// prompt shows both, and an AppImage's menu entry gets the icon.
+/// CADStrike update metadata placeholder; upstream self-updates are disabled in Strike builds.
 #[cfg(not(target_arch = "wasm32"))]
 pub const UPDATE_APP: craft_update::app::App = craft_update::app::App {
-    icon_png: Some(include_bytes!("../../../assets/app-icon/hicolor/128x128/apps/ai.storyteller.cadcraft.png")),
+    icon_png: Some(include_bytes!("../../../../assets/branding/CADStrike.png")),
     accent: Some([0x3e, 0xa6, 0xe8]),
     ..craft_update::suite::CADCRAFT
 };
@@ -105,7 +104,7 @@ use serde_json::{Value, json};
 pub use control::{ControlRequest, ControlResponse, PendingReply};
 
 /// The host storage key for [`CadApp::prefs_json`].
-pub const PREFS_KEY: &str = "cadcraft.prefs";
+pub const PREFS_KEY: &str = "cadstrike.prefs";
 
 /// How many recently opened drawings are kept (AutoCAD's default for its file history).
 pub const RECENT_FILES: usize = 9;
@@ -256,6 +255,8 @@ impl Default for UiState {
 #[derive(Default)]
 pub struct Services {
     pub pick_open: Option<Box<dyn Fn() -> Option<String>>>,
+    /// Select a legacy `.cadstrike` sketch separately from normal drawing files.
+    pub pick_cadstrike_sketch: Option<Box<dyn Fn() -> Option<String>>>,
     /// Select a native CADCraft plot-style JSON file.
     pub pick_plot_style_open: Option<Box<dyn Fn() -> Option<String>>>,
     /// Save a native CADCraft plot-style JSON file.

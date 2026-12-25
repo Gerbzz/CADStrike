@@ -10,6 +10,7 @@ workspace = true
 
 [dependencies]
 cadcraft-geom = { workspace = true }
+cadstrike-project = { path = "../cadstrike-project" }
 chrono = { workspace = true }
 cadcraft-color = { workspace = true }
 cadcraft-doc = { workspace = true }

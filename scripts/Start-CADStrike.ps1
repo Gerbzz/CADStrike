@@ -38,7 +38,7 @@ $plan = [pscustomobject]@{
     Package = 'cadstrike'
     Binary = 'cadstrike'
     SourceStamp = $sourceStamp
-    DonorCommit = 'c57879a5c8f5e3a6be574a820add5e28eb25e9b1'
+    DonorCommit = '2b505d02fd714ca60a0221af0cc5bd2a581531e9'
     CargoArguments = $cargoArguments
 }
 if ($PlanOnly) { return $plan }

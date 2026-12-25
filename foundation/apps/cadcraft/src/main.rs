@@ -230,6 +230,12 @@ pub fn install_io() {
 fn services() -> Services {
     Services {
         pick_open: Some(Box::new(|| file_dialog(&Pick::Open).pick_file().map(|p| p.to_string_lossy().to_string()))),
+        pick_cadstrike_sketch: Some(Box::new(|| {
+            rfd::FileDialog::new()
+                .add_filter(i18n::t("CADStrike legacy sketches"), &["cadstrike"])
+                .pick_file()
+                .map(|p| p.to_string_lossy().to_string())
+        })),
         pick_plot_style_open: Some(Box::new(|| file_dialog(&Pick::PlotStyleOpen).pick_file().map(|p| p.to_string_lossy().to_string()))),
         pick_plot_style_save: Some(Box::new(|name: &str| {
             file_dialog(&Pick::PlotStyleSave(name.into())).save_file().map(|p| p.to_string_lossy().to_string())
@@ -418,13 +424,9 @@ fn window_options(restoring: bool, stencil: u8, frame: Option<&cadcraft_ui_egui:
 /// The key eframe saves the main window state under in its storage.
 const WINDOW_KEY: &str = "window";
 
-#[cfg(target_os = "macos")]
-const APP_ICON_PNG: &[u8] = include_bytes!("../../../assets/app-icon/cadcraft-macos-512.png");
-#[cfg(not(target_os = "macos"))]
-const APP_ICON_PNG: &[u8] = include_bytes!("../../../assets/app-icon/cadcraft-256.png");
-
+/// The app icon from the approved CADStrike 128x128 RGBA asset.
 fn app_icon() -> Option<egui::IconData> {
-    eframe::icon_data::from_png_bytes(APP_ICON_PNG).map_err(|e| log::warn!("app icon: {e}")).ok()
+    Some(egui::IconData { rgba: include_bytes!("../../../../assets/branding/CADStrike-128.rgba").to_vec(), width: 128, height: 128 })
 }
 
 /// The version this build reports: the prepared nightly identity, or the workspace version.
@@ -432,15 +434,15 @@ fn built_version() -> &'static str {
     env!("CADCRAFT_BUILT_VERSION")
 }
 
-/// The stable line, exactly what clap prints for `--version`: `cadcraft <workspace version>`.
+/// The stable line, naming CADStrike and its CADCraft foundation.
 fn version_string() -> String {
-    format!("cadcraft {}", cadcraft_engine::build_version())
+    let sha = option_env!("CADCRAFT_BUILD_SHA").unwrap_or("dev");
+    format!("CADStrike {} ({sha}; CADCraft foundation)", cadcraft_engine::build_version())
 }
 
-/// The Nightly identity line every nightly script checks: `<App> <version> (nightly-v1)`, with the
-/// prepared nightly version embedded at build time. The app name never gains a "Nightly".
+/// The Nightly identity line: `<App> <version> (nightly-v1)`.
 fn nightly_version_line() -> String {
-    format!("CADCraft {}", build_flavor::version(build_flavor::BuildFlavor::NightlyV1, built_version()))
+    format!("CADStrike {}", build_flavor::version(build_flavor::BuildFlavor::NightlyV1, built_version()))
 }
 
 /// The identity this build reports in its log: the Nightly line on that channel, stable's otherwise.
@@ -456,30 +458,11 @@ fn log_version() -> String {
     format!("{} ({})", reported_version(), option_env!("CADCRAFT_BUILD_SHA").unwrap_or("dev"))
 }
 
-/// Agents in the open window: while the ArtCraft Launcher's switch (Settings › AI agents) names
-/// CADCraft, the agent link serves the control channel for `cadcraft-cli mcp` and publishes
-/// `agent-connection.json` in the settings folder (`cadcraft_ui_egui::agents`). `--control` manages
-/// its own server for the whole run instead. A Nightly build is not the app the launcher's switch
-/// names, so it takes no agents this way.
+/// Upstream ArtCraft Launcher agent switch is disabled in CADStrike.
+/// Explicit `--control <port>` still starts the local JSON-lines control server.
 fn agents(control_port: Option<u16>, settings_dir: Option<std::path::PathBuf>, ctx: &egui::Context) -> cadcraft_ui_egui::agents::Agents {
-    use craft_automation::agents::{AgentLink, AgentSwitch, remove_stale_connection};
-    if is_nightly() {
-        return Default::default();
-    }
-    // A file a crashed launch left behind names a port nothing serves.
-    if let Some(dir) = &settings_dir {
-        remove_stale_connection(dir);
-    }
-    let wake = ctx.clone();
-    // The launcher's app list names CADCraft by its catalog id.
-    let switch = AgentSwitch::watch(profile_root::APP_ID, move || wake.request_repaint());
-    match control_port {
-        Some(port) => cadcraft_ui_egui::agents::Agents::managed_by_launch(port, switch, settings_dir),
-        None => {
-            let link = AgentLink::new(settings_dir.clone(), format!("CADCraft {}", cadcraft_engine::build_version()));
-            cadcraft_ui_egui::agents::Agents::new(link, switch, settings_dir)
-        }
-    }
+    let _ = (control_port, settings_dir, ctx);
+    Default::default()
 }
 
 /// Whether this start runs the isolated Nightly flavor.
@@ -613,18 +596,8 @@ fn main() -> eframe::Result {
     cadcraft_ui_egui::dialogs::set_build_version(built_version());
     // First, so every start-up record is captured; see `logging`.
     let logger = logging::install();
-    // The update helper relaunches this binary after a self-update; it runs and exits here. A
-    // nightly build is updated by the Launcher only, so it never finishes a stable helper.
-    #[cfg(not(target_arch = "wasm32"))]
-    if !is_nightly()
-        && let Some(done) = craft_update::self_update::finish(&cadcraft_ui_egui::UPDATE_APP, &arguments)
-    {
-        if let Err(e) = done {
-            eprintln!("CADCraft update helper failed: {e}");
-            std::process::exit(1);
-        }
-        return Ok(());
-    }
+    // Upstream ArtCraft self-update helper is disabled in CADStrike.
+    cadcraft_ui_egui::updates_ui::disable_updates();
     // `--help` and `--version` print to standard output and exit 0. A usage error (an unknown or
     // repeated flag, a missing or bad value, a bad CADCRAFT_CONTROL_PORT) names the argument on
     // standard error and exits 2 before the window opens.
@@ -710,10 +683,11 @@ fn main() -> eframe::Result {
     // bar carries the window buttons, unless Options ▸ Display ▸ Use system title bar is on.
     let title_bar = cadcraft_ui_egui::title_bar::decide(forced_x11, restored.as_ref().is_some_and(|ui| ui.system_title_bar));
     let frame = cadcraft_ui_egui::framework::frame_decision(forced_x11).or_else(|| title_bar.as_ref().map(|t| t.decision().clone()));
-    let persistence_path = vars
-        .portable_storage_file
-        .clone()
-        .or_else(|| std::env::var_os("CADCRAFT_CONFIG_DIR").and_then(|_| vars.config_dir.as_ref().map(|d| d.join("app.ron"))));
+    let persistence_path = vars.portable_storage_file.clone().or_else(|| {
+        (std::env::var_os("CADSTRIKE_CONFIG_DIR").is_some() || std::env::var_os("CADCRAFT_CONFIG_DIR").is_some())
+            .then(|| vars.config_dir.as_ref().map(|d| d.join("app.ron")))
+            .flatten()
+    });
     let mut options = eframe::NativeOptions {
         // The crosshair is drawn by the app: present without a vsync queue on Windows and Linux/BSD
         // (X11 swapchains hold two frames back; DX12 FIFO makes each input wait a whole vblank),
@@ -837,10 +811,7 @@ fn main() -> eframe::Result {
             // Autosave files (SAVEFILEPATH) default to `<settings dir>/autosave`.
             if let Some(dir) = &vars.config_dir {
                 app.enable_autosave(&dir.join("autosave"));
-                // A nightly build is updated by the Launcher, never by the app's own update check.
-                if !is_nightly() {
-                    app.enable_update_check();
-                }
+                // Upstream auto-update checks stay disabled in CADStrike.
                 // Startup LISP (acad.lsp, acaddoc.lsp) is read from `<settings>/support`; the
                 // folder is made so it is there to put them in.
                 let support = dir.join("support");
@@ -1087,9 +1058,18 @@ mod tests {
     #[test]
     fn the_version_lines_name_the_app_and_its_channel() {
         let nightly = nightly_version_line();
-        assert_eq!(nightly, format!("CADCraft {} (nightly-v1)", super::built_version()));
+        assert_eq!(nightly, format!("CADStrike {} (nightly-v1)", super::built_version()));
         assert!(!nightly.contains("Nightly "), "the version line must not rename the app: {nightly}");
-        assert_eq!(version_string(), format!("cadcraft {}", cadcraft_engine::build_version()));
+        assert!(version_string().contains("CADStrike"));
+        assert!(version_string().contains("CADCraft foundation"));
+    }
+
+    #[test]
+    fn desktop_identity_uses_original_cadstrike_mark() {
+        assert_eq!(cadcraft_ui_egui::os_window::APP_ID, "local.cadstrike");
+        let icon = super::app_icon().expect("approved CADStrike icon");
+        assert_eq!((icon.width, icon.height, icon.rgba.len()), (128, 128, 128 * 128 * 4));
+        assert!(icon.rgba.as_chunks::<4>().0.iter().any(|p| p[3] == 255));
     }
 
     /// View ▸ Theme ▸ System on Linux: winit reports no theme, so the desktop's answer stands in;

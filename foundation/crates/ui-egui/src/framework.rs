@@ -79,11 +79,11 @@ pub fn install_headless(ctx: &egui::Context) {
     }
 }
 
-/// Who CADCraft is to the framework's dock and dialogs (the update dialogs show its name and icon).
+/// Who CADStrike is to the framework's dock and dialogs.
 pub(crate) fn host() -> Arc<Host> {
     Arc::new(
-        Host::builder(AppInfo { id: "cadcraft", name: "CADCraft", version: env!("CARGO_PKG_VERSION") })
-            .icon_png(include_bytes!("../../../assets/app-icon/hicolor/128x128/apps/ai.storyteller.cadcraft.png"))
+        Host::builder(AppInfo { id: "cadstrike", name: "CADStrike", version: env!("CARGO_PKG_VERSION") })
+            .icon_png(include_bytes!("../../../../assets/branding/CADStrike.png"))
             .build(),
     )
 }

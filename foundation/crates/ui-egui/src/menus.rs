@@ -134,8 +134,8 @@ pub const UI_COMMANDS: &[(&str, &str, &[&str], Option<&str>)] = &[
     ("ui.dialog.dsettings", "Drafting Settings...", &[], None),
     #[cfg(not(target_arch = "wasm32"))]
     ("ui.updates.check", "Check for Updates…", &["Help", "Check for Updates…"], None),
-    ("ui.dialog.about", "About CADCraft", &["Help", "About CADCraft"], None),
-    ("ui.dialog.commands", "Command Reference", &["Help", "CADCraft Help"], Some("F1")),
+    ("ui.dialog.about", "About CADStrike", &["Help", "About CADStrike"], None),
+    ("ui.dialog.commands", "Command Reference", &["Help", "CADStrike Help"], Some("F1")),
     ("ui.toggle.history", "Command History", &["Window", "Command History"], Some("F2")),
     ("ui.cmdline.lines", "Command Line History Lines", &[], None),
     ("ui.cmdline.clear", "Clear Command History", &[], None),
@@ -144,7 +144,7 @@ pub const UI_COMMANDS: &[(&str, &str, &[&str], Option<&str>)] = &[
     ("ui.shortcuts", "Keyboard Shortcuts...", &["Tools", "Customize", "Keyboard Shortcuts..."], None),
     ("ui.language", "Language", &[], None),
     ("ui.noop", "", &[], None),
-    ("ui.quit", "Quit CADCraft", &[], Some("Cmd+Q")),
+    ("ui.quit", "Quit CADStrike", &[], Some("Cmd+Q")),
 ];
 
 pub fn is_ui_command(id: &str) -> bool {
@@ -498,6 +498,41 @@ fn run_ui_command_inner(app: &mut CadApp, id: &str, params: &Value) -> Option<Re
         return Some(Ok(Value::Null));
     }
     let r = match id {
+        "strikeimportsketch" if no_path => {
+            let Some(pick) = app.services.pick_cadstrike_sketch.as_ref() else {
+                let error = "CADStrike sketch file selection is unavailable in this host".to_string();
+                app.open_failed(error.clone());
+                return Some(Err(error));
+            };
+            let Some(path) = pick() else { return Some(Ok(Value::Null)) };
+            let source = (|| -> Result<Vec<u8>, String> {
+                use std::io::Read;
+                let file = std::fs::File::open(&path).map_err(|e| format!("{path}: {e}"))?;
+                if file.metadata().map_err(|e| format!("{path}: {e}"))?.len() > cadcraft_engine::cmd::strike_part::MAX_SKETCH_SOURCE_BYTES {
+                    return Err("CADStrike legacy file exceeds 8 MiB".into());
+                }
+                let mut bytes = Vec::new();
+                file.take(cadcraft_engine::cmd::strike_part::MAX_SKETCH_SOURCE_BYTES + 1)
+                    .read_to_end(&mut bytes)
+                    .map_err(|e| format!("{path}: {e}"))?;
+                if bytes.len() as u64 > cadcraft_engine::cmd::strike_part::MAX_SKETCH_SOURCE_BYTES {
+                    return Err("CADStrike legacy file exceeds 8 MiB".into());
+                }
+                Ok(bytes)
+            })();
+            let result = source.and_then(|bytes| app.run("strikeimportsketch", json!({"data":cadcraft_engine::cmd::file::base64_encode(&bytes)})));
+            match &result {
+                Ok(_) => {
+                    app.ui.start_tab = false;
+                    app.canvas.zoom_pending = true;
+                    let note = "CADStrike 2D sketch imported. The 3D solid and extrusion are not in this drawing; the legacy source was not changed.";
+                    app.session.echo(note);
+                    app.set_status(note);
+                }
+                Err(error) => app.open_failed(error.clone()),
+            }
+            result
+        }
         "ui.open" | "open" if no_path => app
             .pick_then_open(Pick::Open, |app, p| {
                 app.open_path(std::path::Path::new(&p));
@@ -1679,5 +1714,98 @@ mod clipboard_order_tests {
         );
         assert!(!app.session.clipboard.is_empty());
         assert_eq!(app.session.running.as_ref().map(|r| r.id.as_str()), Some("pastetable"));
+    }
+}
+
+#[cfg(test)]
+mod cadstrike_picker_tests {
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    use cadcraft_engine::Session;
+    use serde_json::json;
+
+    use crate::{CadApp, Services};
+
+    #[test]
+    fn selected_cadstrike_part_opens_a_separate_2d_drawing() {
+        use std::io::Write;
+
+        let source = json!({"schema_version":1,"units":"mm","sketch_id":1,"extrusion_id":2,
+            "next_id":9,"profile":{"kind":"Bracket","width_mm":80.0,"height_mm":50.0,
+            "leg_mm":10.0,"entity_ids":[3,4,5,6,7,8]},"depth_mm":6.0});
+        let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).expect("clock").as_nanos();
+        let path = std::env::temp_dir().join(format!("cadstrike-picker-{}-{stamp}.cadstrike", std::process::id()));
+        let mut file = std::fs::OpenOptions::new().write(true).create_new(true).open(&path).expect("new synthetic source");
+        file.write_all(&serde_json::to_vec(&source).expect("fixture JSON")).expect("write synthetic source");
+        drop(file);
+        let selected = path.to_string_lossy().into_owned();
+        let selections = Rc::new(RefCell::new(0usize));
+        let count = selections.clone();
+        let services = Services {
+            pick_open: Some(Box::new(|| panic!("legacy import must not use the drawing picker"))),
+            pick_cadstrike_sketch: Some(Box::new(move || {
+                *count.borrow_mut() += 1;
+                Some(selected.clone())
+            })),
+            ..Services::default()
+        };
+        let mut app = CadApp::new(Session::new(), services);
+        let original = app.session.doc().expect("starter drawing").clone();
+        app.start("strikeimportsketch");
+        assert_eq!(std::fs::read(&path).expect("legacy source preserved"), serde_json::to_vec(&source).expect("fixture JSON"));
+        std::fs::remove_file(&path).expect("remove synthetic source");
+        assert_eq!(*selections.borrow(), 1);
+        assert_eq!(app.session.docs.len(), 2);
+        assert_eq!(*app.session.docs[0].doc, original);
+        assert_eq!(app.session.doc().expect("imported sketch").model.len(), 6);
+        assert!(app.session.state().expect("imported state").path.is_none());
+        assert!(app.session.state().expect("imported state").is_dirty());
+        assert!(app.status.as_ref().is_some_and(|(message, _)| message.contains("3D solid and extrusion are not")));
+        app.start("close");
+        assert_eq!(app.session.docs.len(), 2, "closing an unsaved import must ask before discarding it");
+        assert!(app.closing.is_some());
+    }
+
+    #[test]
+    fn cadstrike_cancelled_picker_preserves_the_active_drawing() {
+        let services = Services {
+            pick_open: Some(Box::new(|| panic!("legacy import must not use the drawing picker"))),
+            pick_cadstrike_sketch: Some(Box::new(|| None)),
+            ..Services::default()
+        };
+        let mut app = CadApp::new(Session::new(), services);
+        let original = app.session.doc().expect("starter drawing").clone();
+        app.start("strikeimportsketch");
+        assert_eq!(app.session.docs.len(), 1);
+        assert_eq!(*app.session.doc().expect("same drawing"), original);
+        assert!(!app.session.state().expect("same state").is_dirty());
+    }
+
+    #[test]
+    fn cadstrike_missing_legacy_picker_reports_unavailable_without_using_the_drawing_picker() {
+        let services = Services { pick_open: Some(Box::new(|| panic!("legacy import must not use the drawing picker"))), ..Services::default() };
+        let mut app = CadApp::new(Session::new(), services);
+        app.start("strikeimportsketch");
+        assert!(app.status.as_ref().is_some_and(|(message, _)| message.contains("file selection is unavailable")));
+        assert!(app.session.log.iter().any(|message| message.contains("file selection is unavailable")));
+        assert_eq!(app.session.docs.len(), 1);
+    }
+
+    #[test]
+    fn cadstrike_programmatic_import_never_opens_a_picker() {
+        let services = Services {
+            pick_open: Some(Box::new(|| panic!("JSON import must not use a drawing picker"))),
+            pick_cadstrike_sketch: Some(Box::new(|| panic!("JSON import must not use a legacy picker"))),
+            ..Services::default()
+        };
+        let mut app = CadApp::new(Session::new(), services);
+        let source = json!({"schema_version":1,"units":"mm","sketch_id":1,"extrusion_id":2,
+            "next_id":9,"profile":{"kind":"Bracket","width_mm":80.0,"height_mm":50.0,
+            "leg_mm":10.0,"entity_ids":[3,4,5,6,7,8]},"depth_mm":6.0});
+        let bytes = serde_json::to_vec(&source).expect("fixture JSON");
+        app.run("strikeimportsketch", json!({"data":cadcraft_engine::cmd::file::base64_encode(&bytes)})).expect("JSON import");
+        assert_eq!(app.session.docs.len(), 2);
+        assert!(app.session.state().expect("imported state").is_dirty());
     }
 }

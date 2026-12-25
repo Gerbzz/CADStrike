@@ -54,6 +54,7 @@ mod qselect;
 mod selecttools;
 mod settings;
 mod spline_opts;
+mod strike_part;
 pub mod table;
 mod text_justify;
 mod textstyle_cli;
@@ -244,6 +245,7 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(text_justify::specs());
         v.extend(constraints::specs());
         v.extend(lisp::specs());
+        v.extend(strike_part::specs());
         v
     })
 }

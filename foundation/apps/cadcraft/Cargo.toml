@@ -1,12 +1,11 @@
 [package]
-name = "cadcraft"
-description = "CADCraft desktop app"
+name = "cadstrike"
+description = "CADStrike local 2D drafting app, based on CADCraft"
 version.workspace = true
 edition.workspace = true
-license.workspace = true
 rust-version = "1.95"
 publish = false
-default-run = "cadcraft"
+default-run = "cadstrike"
 
 [lints]
 workspace = true

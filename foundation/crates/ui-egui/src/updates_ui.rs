@@ -28,27 +28,42 @@ impl Default for Runtime {
     }
 }
 
+/// Disable upstream ArtCraft auto-update checks (CADStrike updates are managed externally).
+pub fn disable_updates() {
+    UPDATES_DISABLED.store(true, std::sync::atomic::Ordering::Release);
+}
+
+static UPDATES_DISABLED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
 impl CadApp {
-    /// Turn on the startup update check (the desktop host does; tests and the web build do not).
+    /// Upstream update checks are permanently disabled in CADStrike builds.
     pub fn enable_update_check(&mut self) {
-        self.updates_rt.enabled = true;
+        self.updates_rt.enabled = false;
     }
 }
 
-/// Help ▸ Check for Updates…: check now, and show the result when there is nothing newer.
+/// Help ▸ Check for Updates…: report that upstream update checks are disabled.
 pub fn check_now(app: &mut CadApp) {
+    if UPDATES_DISABLED.load(std::sync::atomic::Ordering::Acquire) {
+        let msg = "Upstream ArtCraft update checks are disabled in CADStrike. Update through PWDS Strike Launcher.";
+        app.session.echo(msg);
+        app.set_status(msg);
+        return;
+    }
     app.updates_rt.check_requested = true;
     app.updates_rt.result_echoed = false;
 }
 
-/// Whether the startup check runs: the host asked for it and the user did not turn it off
-/// (Options ▸ User Preferences, `checkUpdatesAtStart`).
+/// Whether the startup check runs: disabled in CADStrike builds.
 fn checks_at_start(app: &CadApp) -> bool {
-    app.updates_rt.enabled && app.options.check_updates_at_start
+    !UPDATES_DISABLED.load(std::sync::atomic::Ordering::Acquire) && app.updates_rt.enabled && app.options.check_updates_at_start
 }
 
-/// Start the checks and collect the answers.
+/// Start the checks and collect the answers (no-op while upstream updates are disabled).
 pub fn tick(app: &mut CadApp, ctx: &egui::Context) {
+    if UPDATES_DISABLED.load(std::sync::atomic::Ordering::Acquire) {
+        return;
+    }
     let at_start = checks_at_start(app);
     let rt = &mut app.updates_rt;
     if std::mem::take(&mut rt.check_requested) {

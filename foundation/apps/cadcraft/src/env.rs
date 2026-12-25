@@ -113,7 +113,7 @@ impl Env {
         let switch = |k: &str| Switch::parse(k, var(k).map(|v| v.to_string_lossy().into_owned()).as_deref());
         Env {
             portable_storage_file: None,
-            config_dir: match var(CONFIG_DIR) {
+            config_dir: match var("CADSTRIKE_CONFIG_DIR").or_else(|| var(CONFIG_DIR)) {
                 Some(dir) if dir.to_str().is_some_and(|d| d.trim().is_empty()) => None,
                 Some(dir) => Some(PathBuf::from(dir)),
                 None => cadcraft_engine::settings_dir::platform(&var),

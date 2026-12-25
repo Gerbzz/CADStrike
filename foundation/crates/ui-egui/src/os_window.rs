@@ -5,7 +5,7 @@
 //! window class, AUMID or app id, so docks, window rules and the taskbar keep them apart.
 
 /// Matches the `.desktop` file and hicolor icon name, so Wayland docks pick up the icon.
-pub const APP_ID: &str = "ai.storyteller.cadcraft";
+pub const APP_ID: &str = "local.cadstrike";
 
 /// Immutable startup identity. The desktop selects it before any UI/runtime service is created.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -34,7 +34,7 @@ pub fn identity() -> LaunchIdentity {
 pub const fn id_for(identity: LaunchIdentity) -> &'static str {
     match identity {
         LaunchIdentity::Stable => APP_ID,
-        LaunchIdentity::NightlyV1 => "ai.storyteller.cadcraft.nightly-v1",
+        LaunchIdentity::NightlyV1 => "local.cadstrike.nightly-v1",
     }
 }
 
@@ -44,8 +44,8 @@ pub fn app_id() -> &'static str {
 
 pub const fn name_for(identity: LaunchIdentity) -> &'static str {
     match identity {
-        LaunchIdentity::Stable => "CADCraft",
-        LaunchIdentity::NightlyV1 => "CADCraft Nightly",
+        LaunchIdentity::Stable => "CADStrike",
+        LaunchIdentity::NightlyV1 => "CADStrike Nightly",
     }
 }
 
@@ -71,8 +71,8 @@ mod tests {
     fn nightly_identity_is_distinct_and_never_enables_stable_services() {
         assert_eq!(id_for(LaunchIdentity::Stable), APP_ID);
         assert_ne!(id_for(LaunchIdentity::NightlyV1), APP_ID);
-        assert_eq!(name_for(LaunchIdentity::Stable), "CADCraft");
-        assert_eq!(name_for(LaunchIdentity::NightlyV1), "CADCraft Nightly");
+        assert_eq!(name_for(LaunchIdentity::Stable), "CADStrike");
+        assert_eq!(name_for(LaunchIdentity::NightlyV1), "CADStrike Nightly");
         assert!(stable_services_for(LaunchIdentity::Stable));
         assert!(!stable_services_for(LaunchIdentity::NightlyV1));
     }
@@ -81,6 +81,6 @@ mod tests {
     fn the_window_id_differs_from_the_package_identity() {
         // Two strings on purpose: the package/bundle id is `...cadcraft.nightly`, the window's is
         // `...cadcraft.nightly-v1` (see the nightly contract).
-        assert_eq!(id_for(LaunchIdentity::NightlyV1), "ai.storyteller.cadcraft.nightly-v1");
+        assert_eq!(id_for(LaunchIdentity::NightlyV1), "local.cadstrike.nightly-v1");
     }
 }

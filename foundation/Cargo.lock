@@ -759,44 +759,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "fc652a48c352aef3ea3aed32080501cf3ef6ed5da78602a020c991775b0aff04"
 
 [[package]]
-name = "cadcraft"
-version = "0.22.1"
-dependencies = [
- "cadcraft-engine",
- "cadcraft-io",
- "cadcraft-mcp",
- "cadcraft-ui-egui",
- "chrono",
- "clap",
- "craft-automation",
- "craft-nightly",
- "craft-quit",
- "craft-update",
- "eframe",
- "egui",
- "fmv-macos-events",
- "hidapi",
- "log",
- "muda 0.22.1",
- "objc2-app-kit 0.3.2",
- "pollster",
- "rfd 0.18.0",
- "ron",
- "serde",
- "serde_json",
- "sys-locale",
- "thiserror 2.0.21",
- "uds_windows",
- "windows 0.101.0",
- "winit",
- "winresource",
- "winsafe",
- "x11-dl",
- "xkbcommon-dl",
- "zbus",
-]
-
-[[package]]
 name = "cadcraft-cli"
 version = "0.22.1"
 dependencies = [
@@ -854,6 +816,7 @@ dependencies = [
  "cadcraft-geom",
  "cadcraft-io",
  "cadcraft-render",
+ "cadstrike-project",
  "chrono",
  "craft-control",
  "craft-csv",
@@ -1016,6 +979,54 @@ dependencies = [
  "wasm-bindgen-futures",
  "wasm-bindgen-test",
  "web-sys",
+]
+
+[[package]]
+name = "cadstrike"
+version = "0.22.1"
+dependencies = [
+ "cadcraft-engine",
+ "cadcraft-io",
+ "cadcraft-mcp",
+ "cadcraft-ui-egui",
+ "chrono",
+ "clap",
+ "craft-automation",
+ "craft-nightly",
+ "craft-quit",
+ "craft-update",
+ "eframe",
+ "egui",
+ "fmv-macos-events",
+ "hidapi",
+ "log",
+ "muda 0.22.1",
+ "objc2-app-kit 0.3.2",
+ "pollster",
+ "rfd 0.18.0",
+ "ron",
+ "serde",
+ "serde_json",
+ "sys-locale",
+ "thiserror 2.0.21",
+ "uds_windows",
+ "windows 0.101.0",
+ "winit",
+ "winresource",
+ "winsafe",
+ "x11-dl",
+ "xkbcommon-dl",
+ "zbus",
+]
+
+[[package]]
+name = "cadstrike-project"
+version = "0.22.1"
+dependencies = [
+ "cadcraft-doc",
+ "cadcraft-io",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

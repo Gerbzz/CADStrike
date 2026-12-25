@@ -41,8 +41,8 @@ pub fn built_version(nightly: bool, crate_version: &str, feed_identity: Option<&
         Some(_) => Err("CADCRAFT_BUILD_LABEL must be dot-separated parts of ASCII letters, digits and hyphens"),
     }
 }
-pub fn windows_icon_path(nightly: bool) -> &'static str {
-    if nightly { "../../assets/app-icon/cadcraft-nightly.ico" } else { "../../assets/app-icon/cadcraft.ico" }
+pub fn windows_icon_path(_nightly: bool) -> &'static str {
+    "../../../assets/branding/CADStrike.ico"
 }
 
 #[cfg(test)]
@@ -78,9 +78,9 @@ mod tests {
     }
 
     #[test]
-    fn windows_resource_uses_the_flavor_specific_icon_without_changing_stable() {
-        assert_eq!(windows_icon_path(false), "../../assets/app-icon/cadcraft.ico");
-        assert_eq!(windows_icon_path(true), "../../assets/app-icon/cadcraft-nightly.ico");
+    fn windows_resource_uses_the_approved_cadstrike_icon() {
+        assert_eq!(windows_icon_path(false), "../../../assets/branding/CADStrike.ico");
+        assert_eq!(windows_icon_path(true), "../../../assets/branding/CADStrike.ico");
     }
 
     #[test]

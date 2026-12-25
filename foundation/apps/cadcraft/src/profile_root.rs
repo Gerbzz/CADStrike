@@ -8,16 +8,16 @@ use craft_nightly::AppProfileSpec;
 
 use crate::portable::PORTABLE_MARKER;
 
-pub const APP_ID: &str = "cadcraft";
+pub const APP_ID: &str = "cadstrike";
 
 /// The app id eframe derives stable's storage folder from (`main.rs` `persistence_path`).
-const STABLE_PACKAGE_ID: &str = "ai.storyteller.cadcraft";
+const STABLE_PACKAGE_ID: &str = "local.cadstrike";
 
-/// The app id of the nightly bundle (`packaging/linux/flatpak-bundle.sh`).
-const NIGHTLY_PACKAGE_ID: &str = "ai.storyteller.cadcraft.nightly";
+/// The app id of the nightly bundle.
+const NIGHTLY_PACKAGE_ID: &str = "local.cadstrike.nightly";
 
-const STABLE_DIR_NAMES: &[&str] = &["CADCraft", "cadcraft"];
-const FORBIDDEN_ENV_VARS: &[&str] = &["CADCRAFT_CONFIG_DIR"];
+const STABLE_DIR_NAMES: &[&str] = &["CADStrike", "cadstrike"];
+const FORBIDDEN_ENV_VARS: &[&str] = &["CADSTRIKE_CONFIG_DIR", "CADCRAFT_CONFIG_DIR"];
 const PORTABLE_MARKERS: &[&str] = &[PORTABLE_MARKER];
 const FOLDER_ONLY_ENTRIES: &[&str] = &["autosave", "logs", "support", "single-instance", "plotters", "crash-reports"];
 
@@ -29,7 +29,7 @@ pub fn spec() -> AppProfileSpec {
 fn spec_with_env(env: impl Fn(&str) -> Option<OsString>) -> AppProfileSpec {
     AppProfileSpec {
         app_id: APP_ID,
-        display_name: "CADCraft",
+        display_name: "CADStrike",
         stable_dir_names: STABLE_DIR_NAMES,
         stable_package_id: STABLE_PACKAGE_ID,
         nightly_package_id: NIGHTLY_PACKAGE_ID,
@@ -136,7 +136,7 @@ mod tests {
 
         let s = spec_with_env(|key| env.get(key).cloned());
         assert_eq!(s.app_id, APP_ID);
-        assert_eq!(s.display_name, "CADCraft");
+        assert_eq!(s.display_name, "CADStrike");
         assert_eq!(s.stable_dir_names, STABLE_DIR_NAMES);
         assert_eq!(s.stable_package_id, STABLE_PACKAGE_ID);
         assert_eq!(s.nightly_package_id, NIGHTLY_PACKAGE_ID);
@@ -203,9 +203,9 @@ mod tests {
         let argv = craft_nightly::launch_arguments(&root, &[]);
         assert!(craft_nightly::current().is_none());
         let result = crate::launch_profile::prepare(craft_nightly::BuildFlavor::NightlyV1, argv);
-        // Startup uses the real spec, so a set `CADCRAFT_CONFIG_DIR` stops it before the folder is checked.
-        if std::env::var_os("CADCRAFT_CONFIG_DIR").is_some() {
-            assert!(matches!(result, Err(ProfileError::ForbiddenEnvVar("CADCRAFT_CONFIG_DIR"))));
+        // Startup uses the real spec, so a set config override stops it before the folder is checked.
+        if std::env::var_os("CADSTRIKE_CONFIG_DIR").is_some() || std::env::var_os("CADCRAFT_CONFIG_DIR").is_some() {
+            assert!(matches!(result, Err(ProfileError::ForbiddenEnvVar("CADSTRIKE_CONFIG_DIR" | "CADCRAFT_CONFIG_DIR"))));
         } else {
             assert!(matches!(result, Err(ProfileError::NotADirectory(_))));
         }
