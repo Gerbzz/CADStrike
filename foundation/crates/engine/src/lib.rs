@@ -7,551 +7,196 @@
 //! [`Session::input`], [`Session::cmdline`]) exactly like typing at AutoCAD's command line.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 #![forbid(unsafe_code)]
+#[cfg(not(target_arch = "wasm32"))]
+pub mod agent_settings;
+pub mod array_live;
 
 pub mod assoc;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod atomic_write;
 pub mod audit;
 pub mod autosave;
+pub mod blockedit;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod capped_read;
 pub mod cmd;
+pub mod disk_stamp;
+pub mod doc_path;
+pub mod drawlock;
+pub mod file_access;
 mod finite;
 pub mod grip_dims;
 pub mod grips;
 mod guard;
+pub mod image_lock;
+pub mod keyboard;
+pub mod launch_defaults;
+pub mod lisp;
+pub mod mtext_edit;
 pub mod pointmod;
 pub mod prompt;
+pub mod properties;
 mod recent;
+pub mod render_look;
 pub mod sample;
 pub mod select;
+pub mod settings_dir;
 pub mod snap;
 pub mod spatial;
 pub mod sysvars;
+pub mod ucs;
 pub mod undoctl;
 pub mod units;
 
 use std::sync::Arc;
 
 use cadcraft_doc::{Common, Drawing, Entity, EntityKind, Handle, Space};
-use cadcraft_geom::{Bounds2, Vec2};
+use cadcraft_geom::{Bounds2, Vec2, Vec3};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+pub use array_live::{ArrayLive, ArrayLiveKind};
 pub use cadcraft_doc as doc;
+pub use cadcraft_fonts as fonts;
 pub use cadcraft_geom as geom;
 pub use cadcraft_render as render;
+pub use cmd::blocks::WblockPicks;
+pub use cmd::blocks::attedit::{AttributeRow, attributes};
+pub use cmd::hatch::{HatchPicks, PatternChoice, PickMode, pattern_choices, pattern_choices_in, register_drawing_patterns};
 pub use cmd::{CommandInfo, CommandSpec, command_specs, find_command};
-pub use prompt::{Accept, Drag, Input, Interactive, Prompt, Step};
+pub use prompt::{Accept, AttribAsk, AttribEntry, DisplayOnly, Drag, EditorKind, Input, Interactive, Picker, Prompt, Step, TextEditor};
 
-#[derive(Debug, thiserror::Error)]
-pub enum EngineError {
-    #[error("unknown command `{0}`")]
-    UnknownCommand(String),
-    #[error("command `{0}` is not available right now: {1}")]
-    Disabled(String, String),
-    #[error("invalid parameters for `{cmd}`: {msg}")]
-    BadParams { cmd: String, msg: String },
-    #[error("no active document")]
-    NoDocument,
-    #[error("{0}")]
-    Other(String),
-    /// A command panicked; the guard kept the drawing as it was (a bug: please report it).
-    #[error("internal error in `{0}` (the drawing was kept as it was): {1}")]
-    Internal(String, String),
+/// The most selected objects [`Session::selection_anno_others`] shows at their other scales (as
+/// grips, a big selection is drawn without them).
+pub const MAX_ANNO_OTHERS: usize = 200;
+/// The most faded representations [`Session::selection_anno_others`] makes for a whole selection
+/// (each selected object can support many scales).
+pub const MAX_ANNO_FADED: usize = 1000;
+
+mod doc_state;
+mod error;
+mod last_used;
+mod running;
+mod session;
+mod settings;
+mod view;
+
+pub use doc_state::{DocState, Snapshot};
+pub use error::{EngineError, Result};
+pub use last_used::{LastUsed, LeaderOrder, LeaderType, MLeaderOptions};
+pub use running::{PendingWindow, Running};
+pub use settings::Settings;
+pub use view::{ModelTile, ModelTiles, View};
+
+/// `<version> (<commit>)`, what `--version` prints after the program name in the app and the CLI.
+/// The commit comes from `CADCRAFT_BUILD_SHA` at build time, `dev` without it.
+pub fn build_version() -> &'static str {
+    static VERSION: std::sync::LazyLock<String> =
+        std::sync::LazyLock::new(|| format!("{} ({})", env!("CARGO_PKG_VERSION"), option_env!("CADCRAFT_BUILD_SHA").unwrap_or("dev")));
+    &VERSION
 }
 
-impl From<cadcraft_doc::DocError> for EngineError {
-    fn from(e: cadcraft_doc::DocError) -> Self {
-        EngineError::Other(e.to_string())
-    }
-}
-
-pub type Result<T> = std::result::Result<T, EngineError>;
-
-/// A 2D view of a space: world centre and visible height in drawing units.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-pub struct View {
-    pub center: Vec2,
-    pub height: f64,
-}
-
-impl Default for View {
-    fn default() -> Self {
-        View { center: Vec2::new(6.0, 4.5), height: 10.0 }
-    }
-}
-
-/// Tiled model viewports (VPORTS): the session side of the drawing's `*Active` configuration.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct ModelTiles {
-    /// The tile corners these views belong to (when the drawing's tiles change, by VPORTS or
-    /// undo, its views take over).
-    pub rects: Vec<(Vec2, Vec2)>,
-    /// Each tile's view; the current tile shows the model space view itself.
-    pub views: Vec<View>,
-    /// The current tile.
-    pub active: usize,
-}
-
-/// One tile of the model space drawing area, for the UI ([`Session::model_tiles`]): its corners
-/// as fractions of the drawing area (0,0 lower left) and its view.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct ModelTile {
-    pub min: Vec2,
-    pub max: Vec2,
-    pub view: View,
-    pub active: bool,
-}
-
-#[derive(Clone, Debug)]
-pub struct Snapshot {
-    pub label: String,
-    pub doc: Arc<Drawing>,
-    pub selection: Vec<Handle>,
-}
-
-/// One open drawing.
-#[derive(Clone, Debug)]
-pub struct DocState {
-    pub doc: Arc<Drawing>,
-    pub undo: Vec<Snapshot>,
-    pub redo: Vec<Snapshot>,
-    /// UNDO marks, BEgin/End group and Control (see [`undoctl`]).
-    pub undo_ctl: undoctl::UndoCtl,
-    pub selection: Vec<Handle>,
-    pub previous_selection: Vec<Handle>,
-    pub path: Option<String>,
-    pub title: String,
-    pub saved: Arc<Drawing>,
-    pub revision: u64,
-    pub space: Space,
-    /// Tiled model viewports (VPORTS).
-    pub tiles: ModelTiles,
-    /// MSPACE: the layout viewport whose model space is being edited (None = paper space).
-    pub mspace: Option<Handle>,
-    pub views: Vec<(Space, View)>,
-    pub view_history: Vec<View>,
-    pub uid: u64,
-    /// The drawing is saved as binary DXF (it was opened from one, or last saved as one).
-    pub binary_dxf: bool,
-}
-
-static NEXT_UID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
-
-impl DocState {
-    pub fn new(doc: Drawing, title: &str, path: Option<String>) -> Self {
-        let doc = Arc::new(doc);
-        DocState {
-            saved: doc.clone(),
-            doc,
-            undo: Vec::new(),
-            redo: Vec::new(),
-            undo_ctl: undoctl::UndoCtl::default(),
-            selection: Vec::new(),
-            previous_selection: Vec::new(),
-            path,
-            title: title.into(),
-            revision: 1,
-            space: Space::Model,
-            tiles: ModelTiles::default(),
-            mspace: None,
-            views: Vec::new(),
-            view_history: Vec::new(),
-            uid: NEXT_UID.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
-            binary_dxf: false,
-        }
-    }
-    pub fn is_dirty(&self) -> bool {
-        !Arc::ptr_eq(&self.doc, &self.saved)
-    }
-    /// After undo/redo replaced the drawing (`before` is the one shown until then): if the current
-    /// layout no longer exists, follow it to its other name when it was renamed (same tab order,
-    /// a name `before` did not have), else go to the Model tab.
-    fn follow_layout(&mut self, before: &Drawing) {
-        let Space::Paper(name) = &self.space else { return };
-        if self.doc.layouts.iter().any(|l| l.name == *name) {
-            return;
-        }
-        let renamed = before
-            .layouts
-            .iter()
-            .find(|l| l.name == *name)
-            .and_then(|old| self.doc.layouts.iter().find(|l| l.tab_order == old.tab_order && !before.layouts.iter().any(|b| b.name == l.name)));
-        match renamed.map(|l| Space::Paper(l.name.clone())) {
-            Some(to) => {
-                let from = self.space.clone();
-                for (sp, _) in self.views.iter_mut() {
-                    if *sp == from {
-                        *sp = to.clone();
-                    }
-                }
-                self.space = to;
-            }
-            None => {
-                self.space = Space::Model;
-                self.mspace = None;
-            }
-        }
-    }
-    /// The space edits, picks and snaps act on: model space inside an active viewport.
-    pub fn edit_space(&self) -> Space {
-        if self.active_viewport().is_some() { Space::Model } else { self.space.clone() }
-    }
-    /// The active MSPACE viewport, if it still exists in the current layout.
-    pub fn active_viewport(&self) -> Option<(Handle, cadcraft_doc::Viewport)> {
-        let h = self.mspace?;
-        let e = self.doc.space(&self.space)?.get(h)?;
-        match &e.kind {
-            cadcraft_doc::EntityKind::Viewport(v) if v.height > 1e-12 && v.view_height > 1e-12 => Some((h, v.clone())),
-            _ => None,
-        }
-    }
-    pub fn paper_view(&self) -> View {
-        self.views.iter().find(|(s, _)| *s == self.space).map(|(_, v)| *v).unwrap_or_default()
-    }
-    /// The screen view. Inside an MSPACE viewport this is the model-space view that maps the
-    /// screen consistently with the paper view, so picks, snaps and previews work in model units.
-    pub fn view(&self) -> View {
-        let pv = self.paper_view();
-        match self.active_viewport() {
-            Some((_, vp)) => {
-                let k = vp.view_height / vp.height;
-                View { center: vp.view_center + (pv.center - vp.center.xy()) * k, height: pv.height * k }
-            }
-            None => pv,
-        }
-    }
-    /// Map a requested screen view to the paper view, or (in MSPACE) to the viewport's model view.
-    fn store_view(&mut self, v: View) {
-        if let Some((h, vp)) = self.active_viewport() {
-            let pv = self.paper_view();
-            let k = v.height / pv.height.max(1e-12);
-            if vp.locked {
-                // A locked viewport keeps its scale: pan/zoom the sheet instead.
-                let k0 = vp.view_height / vp.height;
-                let pc = vp.center.xy() + (v.center - vp.view_center) / k0;
-                self.put_paper_view(View { center: pc, height: v.height / k0 });
-            } else {
-                let center = v.center - (pv.center - vp.center.xy()) * k;
-                let height = vp.height * k;
-                let doc = Arc::make_mut(&mut self.doc);
-                if let Some(store) = doc.space_mut(&self.space.clone()) {
-                    store.modify(h, |e| {
-                        if let cadcraft_doc::EntityKind::Viewport(x) = &mut e.kind {
-                            x.view_center = center;
-                            x.view_height = height;
-                        }
-                    });
-                }
-            }
-            return;
-        }
-        self.put_paper_view(v);
-    }
-    fn put_paper_view(&mut self, v: View) {
-        match self.views.iter_mut().find(|(s, _)| *s == self.space) {
-            Some((_, slot)) => *slot = v,
-            None => self.views.push((self.space.clone(), v)),
-        }
-    }
-    pub fn set_view(&mut self, v: View) {
-        if !(v.center.is_finite() && v.height.is_finite() && v.height > 1e-12) {
-            return;
-        }
-        let old = self.view();
-        if old != v {
-            self.view_history.push(old);
-            if self.view_history.len() > 50 {
-                self.view_history.remove(0);
-            }
-        }
-        self.store_view(v);
-    }
-    /// The active MSPACE viewport when ZOOM works on its own view, as in AutoCAD: extents and
-    /// windows fit the viewport, and zooms keep its centre. A locked viewport keeps its scale, so
-    /// zooming it moves the sheet instead (see `store_view`).
-    pub fn zoom_viewport(&self) -> Option<cadcraft_doc::Viewport> {
-        self.active_viewport().map(|(_, v)| v).filter(|v| !v.locked && v.width > 1e-12)
-    }
-    /// The view ZOOM starts from: the model view of the active unlocked viewport, else [`Self::view`].
-    pub fn zoom_frame(&self) -> View {
-        match self.zoom_viewport() {
-            Some(v) => View { center: v.view_center, height: v.view_height },
-            None => self.view(),
-        }
-    }
-    /// Width / height of the area ZOOM fits into: the active unlocked viewport, else `screen`.
-    pub fn zoom_aspect(&self, screen: f64) -> f64 {
-        self.zoom_viewport().map_or(screen, |v| v.width / v.height)
-    }
-    /// Set the view ZOOM works on (see [`Self::zoom_frame`]), recording view history.
-    pub fn set_zoom_frame(&mut self, f: View) {
-        let v = match self.zoom_viewport() {
-            // The screen view that `store_view` maps to this model view of the viewport.
-            Some(vp) => {
-                let pv = self.paper_view();
-                let k = f.height / vp.height;
-                View { center: f.center + (pv.center - vp.center.xy()) * k, height: pv.height * k }
-            }
-            None => f,
-        };
-        self.set_view(v);
-    }
-    /// Set without recording view history (realtime pan/zoom frames).
-    pub fn set_view_quiet(&mut self, v: View) {
-        if !(v.center.is_finite() && v.height.is_finite() && v.height > 1e-12) {
-            return;
-        }
-        self.store_view(v);
-    }
-}
-
-/// Session-level drafting settings. [`Session::drafting_settings`] supplies the active drawing's
-/// snap/grid spacing in the corresponding fields for UI and JSON consumers.
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
-pub struct Settings {
-    pub osmode: u32,
-    pub orthomode: bool,
-    pub polarmode: bool,
-    /// POLARANG (radians).
-    pub polarang: f64,
-    pub gridmode: bool,
-    pub snapmode: bool,
-    /// SNAPUNIT in a drafting settings snapshot; stored in the drawing header.
-    pub snapunit: Vec2,
-    /// OSNAPHATCH: object snaps find hatch objects (off by default, as in AutoCAD).
-    pub osnaphatch: bool,
-    /// GRIDUNIT in a drafting settings snapshot; zero components follow SNAPUNIT.
-    pub gridunit: Vec2,
-    /// Major grid line every N minor lines (GRIDMAJOR).
-    pub gridmajor: u32,
-    /// ZOOMFACTOR: how far one mouse wheel step zooms (3..=100).
-    pub zoomfactor: u32,
-    /// -VIEW sEttings > Layer snapshot: named views save the layer settings with them.
-    pub view_layer_snapshot: bool,
-    pub dynmode: bool,
-    /// DYNDIGRIP: which dimensions grip dimensional input shows while a grip is stretched (bits:
-    /// 1 resulting length, 2 length change, 4 absolute angle, 8 angle change, 16 radius); read
-    /// when DYNDIVIS = 2.
-    pub dyndigrip: u32,
-    /// DYNDIVIS: how many of them: 0 the first, 1 the first two (default), 2 all DYNDIGRIP asks for.
-    pub dyndivis: u8,
-    /// DYNPIFORMAT = 1: Dynamic Input shows second and next points as Cartesian `x,y` instead of
-    /// polar `distance<angle` (the default).
-    pub dynpi_cartesian: bool,
-    /// DYNPICOORDS = 1: second and next points typed into Dynamic Input are absolute instead of
-    /// relative to the last point (the default).
-    pub dynpi_absolute: bool,
-    /// DYNPROMPT: Dynamic Input shows the prompt beside the cursor, and Down Arrow opens the
-    /// prompt's options there (on by default).
-    pub dynprompt: bool,
-    pub lwdisplay: bool,
-    pub transparency_display: bool,
-    pub selection_cycling: bool,
-    /// SELECTSIMILARMODE: what SELECTSIMILAR matches besides the object type (bits: 1 colour,
-    /// 2 layer, 4 linetype, 8 linetype scale, 16 lineweight, 32 plot style, 64 object style,
-    /// 128 name).
-    pub selectsimilarmode: u32,
-    pub otrack: bool,
-    /// PICKBOX in pixels.
-    pub pickbox: f64,
-    /// APERTURE in pixels.
-    pub aperture: f64,
-    pub pickfirst: bool,
-    pub pickadd: bool,
-    /// PICKSTYLE: bit 1 picks whole selectable groups ([`cmd::groups`]), bit 2 associative hatches
-    /// with their boundaries (stored, not used yet).
-    pub pickstyle: u8,
-    pub gripsize: f64,
-    pub cursorsize: f64,
-    /// MAXARRAY: the most objects one array command creates (items × selected objects).
-    pub maxarray: u64,
-    /// SNAPSTYL 1: isometric snap and grid, ortho and crosshair along the isometric plane's axes.
-    pub isodraft: bool,
-    /// SNAPISOPAIR: the current isometric plane (ISOPLANE, F5).
-    pub isoplane: snap::iso::IsoPlane,
-    pub annoallvisible: bool,
-    pub annoautoscale: bool,
-    /// QPMODE: show the Quick Properties palette when objects are selected.
-    pub qpmode: bool,
-    /// POLARMODE bits ([`snap::tracking::polarmode`]); polar tracking itself is on while
-    /// `polarmode` is (AUTOSNAP bit 8, F10).
-    pub polar_flags: u32,
-    /// POLARADDANG: additional polar tracking angles (radians), used with POLARMODE bit 4.
-    pub polaraddang: Vec<f64>,
-    /// SNAPTYPE 1: snap mode (F9) snaps along tracking paths at POLARDIST steps (PolarSnap)
-    /// instead of to the grid.
-    pub polarsnap: bool,
-    /// POLARDIST: the PolarSnap step; 0 uses the snap X spacing.
-    pub polardist: f64,
-}
-
-impl Default for Settings {
-    fn default() -> Self {
-        Settings {
-            osmode: 4133,
-            orthomode: false,
-            polarmode: true,
-            polarang: std::f64::consts::FRAC_PI_2,
-            gridmode: true,
-            snapmode: false,
-            snapunit: Vec2::new(0.5, 0.5),
-            osnaphatch: false,
-            gridunit: Vec2::new(0.5, 0.5),
-            gridmajor: 5,
-            zoomfactor: 60,
-            view_layer_snapshot: true,
-            dynmode: true,
-            dyndigrip: 31,
-            dyndivis: 1,
-            dynpi_cartesian: false,
-            dynpi_absolute: false,
-            dynprompt: true,
-            lwdisplay: false,
-            transparency_display: false,
-            selection_cycling: false,
-            selectsimilarmode: 130,
-            otrack: true,
-            pickbox: 3.0,
-            aperture: 10.0,
-            pickfirst: true,
-            pickadd: true,
-            pickstyle: 1,
-            gripsize: 5.0,
-            cursorsize: 5.0,
-            maxarray: 100_000,
-            isodraft: false,
-            isoplane: snap::iso::IsoPlane::Left,
-            annoallvisible: true,
-            annoautoscale: false,
-            qpmode: false,
-            polar_flags: 0,
-            polaraddang: Vec::new(),
-            polarsnap: false,
-            polardist: 0.0,
-        }
-    }
-}
-
-/// An interactive command in progress.
-pub struct Running {
-    pub id: String,
-    pub machine: Box<dyn Interactive>,
-    pub before: Arc<Drawing>,
-    pub selection_before: Vec<Handle>,
-}
-
-/// A pending window/crossing selection started by a click on empty space.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
-pub struct PendingWindow {
-    pub corner: Vec2,
-    pub during_command: bool,
-}
-
-/// Options and values the interactive commands remember for the rest of the session, offered as
-/// the `<default>` the next time they ask (as AutoCAD does). Values AutoCAD keeps in a drawing
-/// system variable (HPNAME, OFFSETDIST, FILLETRAD, CHAMFERA, POLYSIDES…) live in the drawing
-/// header instead. JSON calls never read these: their explicit parameters and documented defaults
-/// stay authoritative.
-#[derive(Clone, Debug, PartialEq)]
-pub struct LastUsed {
-    /// HATCH/GRADIENT starts at "Select objects" instead of "Pick internal point".
-    pub hatch_select: bool,
-    /// POLYGON: circumscribed about the circle (the `C` option) instead of inscribed.
-    pub polygon_circumscribed: bool,
-    /// ROTATE angle (radians).
-    pub rotate_angle: f64,
-    /// SCALE factor.
-    pub scale_factor: f64,
-    /// MATCHPROP Settings: the properties it copies.
-    pub matchprop: cmd::MatchProps,
-    /// MLEADER placement order and Options.
-    pub mleader: MLeaderOptions,
-    /// MLEADER's block content name (Options > Content type > Block).
-    pub mleader_block: String,
-}
-
-impl Default for LastUsed {
-    fn default() -> Self {
-        LastUsed {
-            hatch_select: false,
-            polygon_circumscribed: false,
-            rotate_angle: 0.0,
-            scale_factor: 1.0,
-            matchprop: cmd::MatchProps::default(),
-            mleader: MLeaderOptions::default(),
-            mleader_block: String::new(),
-        }
-    }
-}
-
-/// Which part of a multileader MLEADER places first.
+/// Who started the command running now ([`Session::start`]): a person at the command line or
+/// from a menu, toolbar or palette, or a program (a script, an AutoLISP `(command …)`, a JSON
+/// call). The origin is fixed when the command starts and kept for its whole life: only a
+/// person's INSERT opens the Edit Attributes dialog, since nobody is there to answer one that a
+/// program opened, and nobody has seen it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum LeaderOrder {
+pub enum Origin {
     #[default]
-    Arrowhead,
-    Landing,
-    Content,
-}
-
-/// The MLEADER placement order and the values set at its Options prompt.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct MLeaderOptions {
-    pub order: LeaderOrder,
-    /// Maximum points of the leader line (2..=64).
-    pub max_points: usize,
-    /// First and second angle constraints (radians; 0 = free).
-    pub angles: [f64; 2],
-    /// Draw the landing line (dogleg).
-    pub landing: bool,
-    /// Ask for multiline text content (Content type None turns it off).
-    pub content: bool,
-    /// Leader lines: straight, spline, or none (content only).
-    pub leader_type: LeaderType,
-    /// The content is a block (`LastUsed::mleader_block`) instead of multiline text.
-    pub block: bool,
-    /// The block's extents centre (not its insertion point) sits at the end of the landing.
-    pub block_center: bool,
-}
-
-/// MLEADER's leader line type (Options > Leader type).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum LeaderType {
-    #[default]
-    Straight,
-    Spline,
-    None,
-}
-
-impl Default for MLeaderOptions {
-    fn default() -> Self {
-        MLeaderOptions {
-            order: LeaderOrder::Arrowhead,
-            max_points: 2,
-            angles: [0.0; 2],
-            landing: true,
-            content: true,
-            leader_type: LeaderType::Straight,
-            block: false,
-            block_center: true,
-        }
-    }
+    Person,
+    Program,
 }
 
 /// The editor session: open drawings, settings, the running command and the command log.
 pub struct Session {
     pub docs: Vec<DocState>,
     pub active: usize,
+    /// Monotonic count of changes to the open drawings and the active one. A screenshot queued
+    /// across a switch is rejected even when a later switch returns to the same drawing.
+    pub doc_epoch: u64,
+    /// How many REFEDIT edits were started in this session ([`cmd::blocks::refedit`]). Kept here,
+    /// not in a drawing, so undo can't roll it back and give an edit's number out again.
+    pub(crate) refedit_instances: u64,
     pub settings: Settings,
+    room_label_defaults: cmd::blocks::roomtag::Defaults,
     pub running: Option<Running>,
+    /// How many commands were started, nested transparent ones left out.
+    pub commands_started: u64,
+    /// How many inputs the session was given ([`Session::input`]): answers to a running command or
+    /// to a LISP routine waiting for one, and the Enter that repeats the last command.
+    pub inputs: u64,
+    /// Who started the command running now ([`Origin`]): a command keeps the origin it started
+    /// with, so a scripted or LISP-started INSERT never opens a dialog, even when the user then
+    /// answers its prompts by hand.
+    command_origin: Origin,
+    /// The last command that ended by itself, not cancelled: its number in `commands_started`, and
+    /// whether it took new handles (it added to the drawing, and nothing took that back).
+    pub last_finished: Option<(u64, bool)>,
+    /// A script is running ([`Session::script`]); a SCRIPT command inside it is refused.
+    in_script: bool,
+    /// The LISP evaluator is running ([`Session::lisp_drive`]): what a routine feeds the command
+    /// line — the command it starts, or a `'command` token it types into a running one — is the
+    /// program's input, so [`Session::start`] records [`Origin::Program`] for it. Saved and
+    /// restored around each slice of a routine, so nesting keeps the outer answer.
+    program_input: bool,
     /// The command suspended while a transparent command (`'ZOOM`, `'PAN`…) prompts inside it;
     /// it resumes when that command ends. One level, as in AutoCAD.
     pub suspended: Option<Running>,
+    /// What was pending at the prompt of the suspended command: it comes back with the command.
+    suspended_input: session::PendingInput,
+    /// The value CAL ended with, as typed text: the answer to the prompt of the command it ran
+    /// inside.
+    pub(crate) cal_answer: Option<String>,
+    /// How many times MSPACE, PSPACE or a layout switch changed the edit space, each of which
+    /// drops the live selection window: a window kept for a suspended command is only as good as
+    /// the count it was kept at.
+    pub(crate) space_switches: u64,
+    /// The command history. It is trimmed from the front when it grows long, so to find the lines
+    /// echoed since some moment keep a [`Session::log_mark`], not an index into it.
     pub log: Vec<String>,
+    /// Lines [`Session::echo`] has added to `log`, trimmed and cleared ones included.
+    echoed: u64,
+    /// The message of the first input a running command refused ([`Session::take_refusal`]).
+    refusal: Option<String>,
     pub last_command: Option<String>,
+    /// Last TSV payload and optional text height passed to [`Session::start_paste_table`], so
+    /// pressing Enter to repeat `pastetable` restarts interactive placement.
+    pub(crate) last_paste_table: Option<(String, Option<f64>)>,
+    /// The last picture passed to [`Session::start_paste_image`] (PNG file contents), so that Enter repeats `pasteimage`.
+    pub(crate) last_paste_image: Option<Vec<u8>>,
     /// LASTPOINT.
     pub last_point: Vec2,
+    /// LASTPOINT's Z, as `(last_point, z)`: it holds only while `last_point` is still that point
+    /// (whatever sets `last_point` without a Z puts it back on z = 0). See [`Session::last_point3`].
+    last_point_z: (Vec2, f64),
+    /// The Z of the point being entered: the third number of a typed point
+    /// ([`prompt::parse_point3_with`]), 0 for a picked one. See [`Session::point_z`].
+    point_z: f64,
+    /// How the point being entered was typed, `(vector, place)`: the numbers typed as a world
+    /// vector ([`Session::parse_typed_displacement`]) and the point they name (what LASTPOINT
+    /// gets). Set by the command line around the input; `None` for a picked point.
+    point_typed: Option<(Vec2, Vec2)>,
+    /// `point_typed` on its way from `Session::input` to `feed`, which takes it.
+    feed_typed: Option<(Vec2, Vec2)>,
+    /// The last point entered in the command the user is in, `(place, vector)`, when it was typed
+    /// ([`Session::first_point_as_displacement`]). A transparent command running inside it
+    /// leaves it alone.
+    last_point_vec: Option<(Vec2, Vec2)>,
+    /// AREA and PERIMETER: the last area AREA or MEASUREGEOM measured (in their Add and Subtract
+    /// modes the running total) and that area's perimeter. Not saved, as in AutoCAD.
+    pub area: f64,
+    pub perimeter: f64,
+    /// DISTANCE: the last distance DIST or MEASUREGEOM measured (with Multiple points, the total).
+    pub distance: f64,
     /// The last segment given at a point prompt (its base point and the point): polar angles
     /// relative to the last segment (POLARMODE bit 1) are measured from it.
     pub last_segment: Option<(Vec2, Vec2)>,
+    /// The last typed `@distance<angle` input, as `(distance, angle in radians)`.
+    /// Set by [`Session::typed`] and consumed by commands that resolve a deferred
+    /// tangent first point (e.g. [`cmd::draw::LineM`]) when the next point is typed
+    /// rather than clicked. Cleared at [`Session::start`].
+    pub last_polar: Option<(f64, f64)>,
     /// Point modifiers pending at the current point prompt (`FROM`, `M2P`, `.x`, `<a`…).
     pub point_mods: Vec<pointmod::Frame>,
     /// Cursor position in world coordinates (from the UI; used for direct distance entry).
@@ -559,6 +204,14 @@ pub struct Session {
     /// The deferred tangent/perpendicular snap under the cursor, if any (from the UI; lets the
     /// rubber band show the line it resolves to).
     pub cursor_deferred: Option<snap::Deferred>,
+    /// Whether Ctrl is held right now (from the UI, overwritten every frame). Commands that
+    /// change behavior on Ctrl — currently only ARC's "hold Ctrl to switch direction" — read
+    /// this instead of receiving modifiers through `Input`, which stays free of UI state.
+    pub ctrl_down: bool,
+    /// Whether Shift is held right now (from the UI, overwritten every frame). TRIM/EXTEND read
+    /// this to temporarily toggle the active mode, as in AutoCAD; commands should gate it through
+    /// [`Session::person_input`], which is false for program-fed input.
+    pub shift_down: bool,
     /// Origin of the point currently being fed by `input_snapped`; never reused by typed points.
     picked_viewport: Option<snap::ViewportPoint>,
     /// The last drawing comparison (COMPARE), drawn over the drawing it was made for.
@@ -570,7 +223,14 @@ pub struct Session {
     pub viewport_px: (f64, f64),
     pub clipboard: Vec<Entity>,
     pub clipboard_base: Vec2,
+    /// The serial of the copy the UI confirmed for the paste it is about to start (a recovered
+    /// paste): the paste cancels instead of starting on another copy that appeared while the
+    /// command started (a paused routine's `*error*` handler can copy). Taken by the paste.
+    pub paste_expects: Option<u64>,
     pub pending_window: Option<PendingWindow>,
+    /// The document and selection at the press that opened `pending_window` with no command
+    /// running and no Shift, until [`Session::idle_release`] takes them.
+    idle_press_state: Option<(u64, Vec<Handle>)>,
     /// A selection mode typed at "Select objects" (W, C, F, WP, CP) collecting its points.
     pub select_mode: Option<select::SelectMode>,
     /// SIngle typed at "Select objects": the next selection ends the prompt.
@@ -582,6 +242,34 @@ pub struct Session {
     pub last_used: LastUsed,
     /// Where `clipboard` came from and the layers, styles and blocks its objects need.
     pub clipboard_source: Option<cmd::clipboard::ClipSource>,
+    /// The window last picked with PLOTWINDOW (the Plot dialog's "Window <"): its lower-left and
+    /// upper-right corners as the view showed them, in drawing coordinates, and that view's twist
+    /// in radians (in a turned view the corners are not the world box's, #3401).
+    pub plot_window: Option<([cadcraft_geom::Vec2; 2], f64)>,
+    /// AutoLISP: each drawing's symbols and the routine running ([`lisp`]).
+    lisp: lisp::LispState,
+    /// How the last LISP run ended (its value or error message).
+    lisp_last: Option<std::result::Result<lisp::value::Value, String>>,
+    /// What the last HATCHPICK kept (the Hatch and Gradient dialog's picks).
+    pub hatch_picks: Option<cmd::hatch::HatchPicks>,
+    /// Exact SCALE XY source geometry, consumed by the post-command pass.
+    pub(crate) hatch_scale_xy: Option<assoc::HatchScaleXY>,
+    /// What the last WBLOCKPICK kept (the Write Block dialog's picks).
+    pub wblock_picks: Option<cmd::blocks::WblockPicks>,
+    /// The window's menu bar and tool bar as the UI shows them (it reports them every frame).
+    pub bars_shown: cmd::interface::InterfaceBars,
+    /// The bars MENUBAR or TOOLBAR asked to change, for the UI to apply.
+    pub bars_request: cmd::interface::BarsRequest,
+    /// The host has no file system (the web): a plotted or exported file a typed call gets back
+    /// as base64 is not printed in the command history.
+    pub no_file_system: bool,
+    /// The object named with a point for the input a prompt picking one object is taking
+    /// ([`Session::input_object`]): a pick at exactly that point picks that object
+    /// ([`Session::pick_object`]).
+    pick_hint: Option<(Handle, Vec2)>,
+    /// The Attribute Definition dialog's answers for the ATTDEF it starts to pick the start point
+    /// on screen (everything but the point); the command takes them when it begins.
+    pub attdef_answers: Option<Value>,
 }
 
 impl Default for Session {
@@ -598,55 +286,75 @@ impl Session {
     }
     /// A session with no open drawing (the Start tab).
     pub fn empty() -> Self {
+        // The user's plot style folder, read once per process (STYLESMANAGER reads it again).
+        cmd::plotstyle_folder::read_once();
         Session {
             docs: Vec::new(),
             active: 0,
+            doc_epoch: 0,
+            refedit_instances: 0,
             settings: Settings::default(),
+            room_label_defaults: Default::default(),
             running: None,
+            commands_started: 0,
+            inputs: 0,
+            command_origin: Origin::Person,
+            last_finished: None,
+            in_script: false,
+            program_input: false,
             suspended: None,
+            suspended_input: session::PendingInput::default(),
+            cal_answer: None,
+            space_switches: 0,
             log: Vec::new(),
+            echoed: 0,
+            refusal: None,
             last_command: None,
+            last_paste_table: None,
+            last_paste_image: None,
             last_point: Vec2::ZERO,
+            last_point_z: (Vec2::ZERO, 0.0),
+            point_z: 0.0,
+            point_typed: None,
+            feed_typed: None,
+            last_point_vec: None,
+            area: 0.0,
+            perimeter: 0.0,
+            distance: 0.0,
             last_segment: None,
+            last_polar: None,
             point_mods: Vec::new(),
             cursor: Vec2::ZERO,
             cursor_deferred: None,
+            ctrl_down: false,
+            shift_down: false,
             picked_viewport: None,
             compare: None,
             tracking: snap::tracking::Tracker::default(),
             viewport_px: (1200.0, 800.0),
             clipboard: Vec::new(),
             clipboard_base: Vec2::ZERO,
+            paste_expects: None,
             pending_window: None,
+            idle_press_state: None,
             select_mode: None,
             select_single: false,
             untitled_counter: 0,
             last_dim: None,
             last_used: LastUsed::default(),
             clipboard_source: None,
+            plot_window: None,
+            lisp: lisp::LispState::default(),
+            lisp_last: None,
+            hatch_picks: None,
+            hatch_scale_xy: None,
+            wblock_picks: None,
+            bars_shown: Default::default(),
+            bars_request: Default::default(),
+            no_file_system: false,
+            pick_hint: None,
+            attdef_answers: None,
         }
-    }
-    pub fn new_drawing(&mut self, metric: bool) -> usize {
-        self.untitled_counter += 1;
-        let d = if metric { Drawing::new_metric() } else { Drawing::new_imperial() };
-        let mut st = DocState::new(d, &format!("Drawing{}", self.untitled_counter), None);
-        st.set_view_quiet(if metric { View { center: Vec2::new(210.0, 148.5), height: 297.0 } } else { View::default() });
-        self.docs.push(st);
-        self.active = self.docs.len() - 1;
-        self.active
-    }
-    pub fn open_drawing(&mut self, d: Drawing, title: &str, path: Option<String>) -> usize {
-        let mut st = DocState::new(d, title, path);
-        let ext = st.doc.extents(&Space::Model);
-        if !ext.is_empty() {
-            st.set_view_quiet(View {
-                center: ext.center(),
-                height: (ext.height().max(ext.width() * self.viewport_px.1 / self.viewport_px.0.max(1.0)) * 1.1).max(1e-6),
-            });
-        }
-        self.docs.push(st);
-        self.active = self.docs.len() - 1;
-        self.active
     }
 
     pub fn state(&self) -> Result<&DocState> {
@@ -655,12 +363,24 @@ impl Session {
     pub fn state_mut(&mut self) -> Result<&mut DocState> {
         self.docs.get_mut(self.active).ok_or(EngineError::NoDocument)
     }
+    pub fn try_state(&self) -> Option<&DocState> {
+        self.docs.get(self.active)
+    }
+    pub fn try_state_mut(&mut self) -> Option<&mut DocState> {
+        self.docs.get_mut(self.active)
+    }
+    pub fn try_doc(&self) -> Option<&Drawing> {
+        self.try_state().map(|st| &*st.doc)
+    }
     pub fn doc(&self) -> Result<&Drawing> {
         Ok(&self.state()?.doc)
     }
-    /// Copy-on-write access to the drawing.
+    /// Copy-on-write access to the drawing. The revision changes too: a drawing nothing else holds
+    /// is edited in place, so a cache keyed by the drawing's pointer alone would miss the edit.
     pub fn doc_mut(&mut self) -> Result<&mut Drawing> {
-        Ok(Arc::make_mut(&mut self.state_mut()?.doc))
+        let st = self.state_mut()?;
+        st.revision += 1;
+        Ok(Arc::make_mut(&mut st.doc))
     }
     /// Settings for the active drawing, without caching drawing variables in the profile.
     pub fn drafting_settings(&self) -> Settings {
@@ -669,17 +389,37 @@ impl Session {
             settings.snapunit = d.header.snap_unit();
             settings.gridunit = d.header.grid_unit();
         }
+        let a = self.input_ucs().rotation();
+        settings.ucs_angle = if a.is_finite() { a } else { 0.0 };
         settings
     }
     /// The space commands act on (model space while working inside a layout viewport).
     pub fn space(&self) -> Space {
-        self.state().map(|s| s.edit_space()).unwrap_or_default()
+        self.state().map(DocState::edit_space).unwrap_or_default()
+    }
+    /// The drawing to pick and select in ([`DocState::pick_doc`]).
+    pub fn pick_doc(&self) -> Result<Arc<Drawing>> {
+        Ok(self.state()?.pick_doc())
+    }
+    /// The layers frozen in the active MSPACE viewport ([`DocState::viewport_frozen`]): what a
+    /// pick or a selection in [`Session::space`] leaves out. Empty with no drawing open.
+    pub fn viewport_frozen(&self) -> &[String] {
+        self.state().map(DocState::viewport_frozen).unwrap_or_default()
     }
     /// The tab being displayed: Model or a layout, regardless of MSPACE.
     pub fn layout_space(&self) -> Space {
         self.state().map(|s| s.space.clone()).unwrap_or_default()
     }
+    /// The selected objects as the view being edited has them ([`DocState::shown_selection`]):
+    /// inside an MSPACE viewport, without the objects on layers frozen in that viewport. Commands,
+    /// grips and palettes start from this; [`DocState::selection`] holds every selected object.
     pub fn selection(&self) -> Vec<Handle> {
+        self.state().map(DocState::shown_selection).unwrap_or_default()
+    }
+    /// Every selected object ([`DocState::selection`]), also the ones the active MSPACE viewport
+    /// does not draw, which [`Session::selection`] leaves out. Adding to the selection or removing
+    /// from it starts from this, so that it keeps them.
+    pub(crate) fn stored_selection(&self) -> Vec<Handle> {
         self.state().map(|s| s.selection.clone()).unwrap_or_default()
     }
     pub fn set_selection(&mut self, sel: Vec<Handle>) {
@@ -694,9 +434,39 @@ impl Session {
         let m = msg.into();
         log::debug!("{m}");
         self.log.push(m);
+        self.echoed = self.echoed.saturating_add(1);
         if self.log.len() > 5000 {
             self.log.drain(..1000);
         }
+    }
+
+    /// Report an input the running command does not take; the command keeps asking.
+    pub(crate) fn refuse(&mut self, msg: impl Into<String>) {
+        let m = msg.into();
+        // What a LISP routine feeds a command itself is not an input of the person or client.
+        if !self.program_input {
+            self.refusal.get_or_insert_with(|| m.clone());
+        }
+        self.echo(m);
+    }
+
+    /// The message of the first input a running command refused since this was last called. It is
+    /// already in the history: such a refusal is no `Err`, because the command keeps asking.
+    pub fn take_refusal(&mut self) -> Option<String> {
+        self.refusal.take()
+    }
+
+    /// A mark in the command history: the number of lines echoed so far. Unlike an index into
+    /// `log`, it stays valid when the history is trimmed from the front or cleared.
+    pub fn log_mark(&self) -> u64 {
+        self.echoed
+    }
+
+    /// The lines echoed since `mark` ([`Session::log_mark`]) that the history still holds: all of
+    /// them, or the last ones when the history was trimmed past the first.
+    pub fn log_since(&self, mark: u64) -> &[String] {
+        let new = usize::try_from(self.echoed.saturating_sub(mark)).unwrap_or(usize::MAX);
+        self.log.get(self.log.len().saturating_sub(new)..).unwrap_or_default()
     }
 
     /// Common properties for new objects (CLAYER, CECOLOR, CELTYPE, CELWEIGHT, CELTSCALE).
@@ -716,10 +486,47 @@ impl Session {
 
     /// Add an entity to the current space with current properties.
     pub fn add_entity(&mut self, kind: EntityKind) -> Result<Handle> {
-        let common = self.current_common();
+        self.add_entity_on(kind, None)
+    }
+
+    /// Add a new dimension: like [`Session::add_entity`], on the DIMLAYER layer when one is set.
+    pub fn add_dimension(&mut self, kind: EntityKind) -> Result<Handle> {
+        let layer = Some(self.settings.dimlayer.clone()).filter(|l| !l.is_empty());
+        self.add_entity_on(kind, layer.as_deref())
+    }
+
+    /// Add an entity to the current space with current properties, except its layer: `layer`
+    /// names the one to put it on (made when the drawing has none of that name), `None` is the
+    /// current layer.
+    pub fn add_entity_on(&mut self, kind: EntityKind, layer: Option<&str>) -> Result<Handle> {
+        let mut common = self.current_common();
+        // The layer made here, to take it away again if the entity cannot be added.
+        let mut made: Option<String> = None;
+        if let Some(name) = layer {
+            let d = self.doc_mut()?;
+            // An existing layer keeps its own spelling: names match without case.
+            common.layer = match d.layer(name) {
+                Some(existing) => existing.name.clone(),
+                None => {
+                    d.ensure_layer(name);
+                    made = Some(name.to_string());
+                    name.to_string()
+                }
+            };
+        }
+        let h = self.add_entity_with(kind, common);
+        if h.is_err()
+            && let Some(name) = made
+            && let Ok(d) = self.doc_mut()
+        {
+            d.layers.retain(|l| l.name != name);
+        }
+        h
+    }
+
+    fn add_entity_with(&mut self, kind: EntityKind, mut common: Common) -> Result<Handle> {
         let space = self.space();
         let true_color = self.doc()?.header.get("CECOLOR_RGB").and_then(|v| v.as_i64());
-        let mut common = common;
         if let Some(rgb) = true_color {
             common.color = cadcraft_color::Color::True(cadcraft_color::Rgb::from_u32(rgb as u32));
         }
@@ -729,724 +536,37 @@ impl Session {
         if d.annotative_by_style(&kind) {
             common.anno_scales = vec![d.current_anno_scale()];
         }
+        // Lines, arcs, circles, points, polylines and 2D solids take the current 3D thickness
+        // (THICKNESS). RECTANG sets its own, and text never takes it.
+        if matches!(
+            kind,
+            EntityKind::Line(_)
+                | EntityKind::Arc(_)
+                | EntityKind::Circle(_)
+                | EntityKind::Point(_)
+                | EntityKind::LwPolyline(_)
+                | EntityKind::Solid(_)
+        ) {
+            common.thickness = Some(d.header.f64("THICKNESS", 0.0)).filter(|t| t.is_finite()).unwrap_or(0.0);
+        }
         let h = self.doc_mut()?.add(&space, common, kind)?;
         Ok(h)
     }
 
+    /// The annotation scale of the active MSPACE viewport ([`DocState::anno_view`]).
+    pub fn anno_view(&self) -> Option<f64> {
+        self.state().ok().and_then(DocState::anno_view)
+    }
+
     /// World units per pixel at the current view.
     pub fn pixel_size(&self) -> f64 {
-        let v = self.state().map(|s| s.view()).unwrap_or_default();
+        let v = self.state().map(DocState::view).unwrap_or_default();
         v.height / self.viewport_px.1.max(1.0)
     }
 
-    // ---------------- programmatic execution ----------------
-
-    /// Run a command with JSON parameters (no dialogs). Records undo when the drawing changes.
-    pub fn execute(&mut self, id: &str, params: &Value) -> Result<Value> {
-        let spec = find_command(id).ok_or_else(|| EngineError::UnknownCommand(id.to_string()))?;
-        (spec.enabled)(self).map_err(|m| EngineError::Disabled(spec.id.into(), m))?;
-        let before = self.state().ok().map(|s| (s.doc.clone(), s.selection.clone(), s.uid));
-        let run = spec.run;
-        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(self, params)));
-        let result = match result {
-            Ok(r) => r,
-            Err(p) => {
-                let msg =
-                    p.downcast_ref::<&str>().map(|s| s.to_string()).or_else(|| p.downcast_ref::<String>().cloned()).unwrap_or_else(|| "panic".into());
-                // Restore the drawing as it was.
-                if let Some((doc, sel, uid)) = &before
-                    && let Some(st) = self.docs.iter_mut().find(|d| d.uid == *uid)
-                {
-                    st.doc = doc.clone();
-                    st.selection = sel.clone();
-                }
-                return Err(EngineError::Internal(id.into(), msg));
-            }
-        };
-        cmd::groups::after_command(self, before.as_ref().map(|b| &b.0));
-        cmd::constraints::after_command(self, before.as_ref().map(|b| &b.0), spec.undoable && result.is_ok());
-        assoc::after_command(self, before.as_ref().map(|b| &b.0), before.as_ref().map(|b| b.2));
-        let result = match (result, &before) {
-            (Ok(v), Some((doc, sel, uid))) if spec.undoable => self.refuse_non_finite(Some(*uid), doc, sel, spec.id).map(|()| v),
-            (r, _) => r,
-        };
-        if spec.undoable
-            && let Some((doc, sel, uid)) = before
-            && let Some(st) = self.docs.iter_mut().find(|d| d.uid == uid)
-            && !Arc::ptr_eq(&doc, &st.doc)
-        {
-            st.push_undo(Snapshot { label: spec.label.to_string(), doc, selection: sel });
-            st.revision += 1;
-        }
-        result
-    }
-
-    /// Bump the revision without an undo step (view-only or settings changes that redraw).
-    pub fn touch(&mut self) {
-        if let Ok(st) = self.state_mut() {
-            st.revision += 1;
-        }
-    }
-
-    // ---------------- interactive commands ----------------
-
-    /// Start a command by name or alias as if typed at the command line.
-    pub fn start(&mut self, name: &str) -> Result<()> {
-        let name = name.trim();
-        let (transparent, name) = match name.strip_prefix('\'') {
-            Some(n) => (true, n),
-            None => (false, name),
-        };
-        let lower = name.trim_start_matches(['_', '.', '-']).to_ascii_lowercase();
-        // A command-line form with an id of its own (-ATTEDIT) is not the command it prefixes.
-        let dashed = cmd::resolve_alias(&name.trim_start_matches(['_', '.']).to_ascii_lowercase());
-        let id = if find_command(&dashed).is_some() { dashed } else { cmd::resolve_alias(&lower) };
-        let spec = find_command(&id).ok_or_else(|| EngineError::UnknownCommand(name.to_string()))?;
-        if transparent && spec.transparent && self.running.is_some() {
-            // Transparent commands (zoom, pan…) run without cancelling the active one.
-            if spec.interactive.is_none() {
-                self.echo(format!(">>{}", spec.label));
-                return self.execute(spec.id, &Value::Null).map(|_| ());
-            }
-            if self.suspended.is_some() {
-                self.echo("A transparent command is already in progress.");
-                return Ok(());
-            }
-        }
-        let nested = transparent && spec.transparent && self.running.is_some() && spec.interactive.is_some();
-        if !nested && self.running.is_some() {
-            self.cancel();
-        }
-        (spec.enabled)(self).map_err(|m| EngineError::Disabled(spec.id.into(), m))?;
-        if nested {
-            // The outer command stays the one Enter repeats.
-            self.echo(format!(">>{}", spec.id.to_ascii_uppercase()));
-        } else {
-            self.last_command = Some(spec.id.to_string());
-            self.echo(format!("Command: {}", spec.id.to_ascii_uppercase()));
-        }
-        match spec.interactive {
-            Some(factory) => {
-                let machine = guard::Guarded::create(spec.id, factory, self)?;
-                let st = self.state()?;
-                let before = st.doc.clone();
-                let selection_before = st.selection.clone();
-                if nested {
-                    self.suspended = self.running.take();
-                }
-                self.running = Some(Running { id: spec.id.to_string(), machine, before, selection_before });
-                self.pending_window = None;
-                // Some commands complete immediately (e.g. ERASE with a pickfirst selection).
-                self.feed(None)?;
-                Ok(())
-            }
-            None => {
-                let r = self.execute(spec.id, &Value::Null)?;
-                if let Some(s) = r.as_str() {
-                    self.echo(s.to_string());
-                } else if !r.is_null()
-                    && let Some(msg) = r.get("message").and_then(Value::as_str)
-                {
-                    for l in msg.lines() {
-                        self.echo(l.to_string());
-                    }
-                }
-                Ok(())
-            }
-        }
-    }
-
-    /// Feed an object-snap pick, retaining its viewport origin for measurements. Point modifiers
-    /// that combine or constrain coordinates produce ordinary drawing-space points.
-    pub fn input_snapped(&mut self, hit: snap::SnapHit) -> Result<()> {
-        let source = hit.viewport.filter(|_| self.point_mods.iter().all(|f| matches!(f, pointmod::Frame::Snap { mode } if *mode != 0)));
-        let previous = std::mem::replace(&mut self.picked_viewport, source);
-        let result = self.input(hit.input());
-        self.picked_viewport = previous;
-        result
-    }
-
-    /// Give an input to the running command. With no command running, `Enter` repeats the last
-    /// command (as in AutoCAD) and points do nothing.
-    pub fn input(&mut self, input: Input) -> Result<()> {
-        if self.running.is_none() {
-            if input == Input::Enter
-                && let Some(last) = self.last_command.clone()
-            {
-                return self.start(&last);
-            }
-            return Ok(());
-        }
-        if !self.point_mods.is_empty() {
-            return self.modifier_input(input);
-        }
-        // A deferred snap is only meaningful where the prompt resolves it; elsewhere it is the
-        // point it was picked at.
-        let input = match input {
-            Input::Deferred(d) if !self.current_prompt().is_some_and(|p| p.deferred) => Input::Point(d.at),
-            other => other,
-        };
-        // Generic selection handling during "Select objects:" prompts.
-        let input = self.preprocess_selection(input)?;
-        match input {
-            Some(i) => {
-                // SIngle: the first selection that finds objects also ends the prompt.
-                let single = self.select_single && matches!(&i, Input::Pick(hs) if !hs.is_empty());
-                self.feed(Some(i))?;
-                if single {
-                    self.select_single = false;
-                    if self.current_prompt().is_some_and(|p| p.accept.select) {
-                        self.feed(Some(Input::Enter))?;
-                    }
-                }
-                Ok(())
-            }
-            None => Ok(()),
-        }
-    }
-
-    fn preprocess_selection(&mut self, input: Input) -> Result<Option<Input>> {
-        // The command's own prompt: a typed selection mode only applies at its "Select objects".
-        let Some(prompt) = self.running.as_ref().map(|r| r.machine.prompt(self)) else { return Ok(Some(input)) };
-        if !prompt.accept.select {
-            return Ok(Some(input));
-        }
-        if self.select_mode.is_some() {
-            return self.select_mode_input(input);
-        }
-        if let Input::Text(t) | Input::Keyword(t) = &input
-            && let Some(m) = select::SelectMode::from_keyword(t)
-        {
-            self.pending_window = None;
-            self.select_mode = Some(m);
-            return Ok(None);
-        }
-        if let Input::Text(t) | Input::Keyword(t) = &input
-            && !prompt.keywords.iter().any(|k| k.eq_ignore_ascii_case(t.trim()))
-        {
-            match t.trim().to_ascii_lowercase().as_str() {
-                "si" | "single" => {
-                    self.select_single = true;
-                    return Ok(None);
-                }
-                // AUto (a pick, or a window where nothing is picked) is how points always select;
-                // Multiple picks the same way until Enter.
-                "au" | "auto" | "m" | "multiple" => return Ok(None),
-                _ => {}
-            }
-        }
-        let space = self.space();
-        match input {
-            Input::Point(p) => {
-                let ap = self.pixel_size() * self.settings.pickbox.max(1.0) * 1.5;
-                if let Some(pw) = self.pending_window.take() {
-                    let crossing = p.x < pw.corner.x;
-                    let hs = select::select_window(self.doc()?, &space, Bounds2::new(pw.corner, p), crossing);
-                    return Ok(Some(Input::Pick(cmd::groups::expand(self, hs))));
-                }
-                match select::pick(self.doc()?, &space, p, ap) {
-                    Some(h) => Ok(Some(Input::Pick(cmd::groups::expand(self, vec![h])))),
-                    None => {
-                        self.pending_window = Some(PendingWindow { corner: p, during_command: true });
-                        Ok(None)
-                    }
-                }
-            }
-            Input::Text(ref t) | Input::Keyword(ref t) => {
-                let tl = t.trim().to_ascii_lowercase();
-                let d = self.doc()?;
-                let store = d.space(&space);
-                let picked = match tl.as_str() {
-                    "all" => store.map(|s| s.iter().filter(|e| d.is_visible(e)).map(|e| e.handle).collect()),
-                    "l" | "last" => store.and_then(|s| s.last()).map(|e| vec![e.handle]),
-                    "p" | "previous" => Some(self.state()?.previous_selection.clone()),
-                    _ => None,
-                };
-                match picked {
-                    Some(hs) => Ok(Some(Input::Pick(cmd::groups::expand(self, hs)))),
-                    None => Ok(Some(input)),
-                }
-            }
-            Input::Cancel => {
-                self.pending_window = None;
-                Ok(Some(Input::Cancel))
-            }
-            other => Ok(Some(other)),
-        }
-    }
-
-    /// Input while a typed selection mode (W, C, F, WP, CP) collects its points: the selected
-    /// objects go to the command as a pick once the mode is complete.
-    fn select_mode_input(&mut self, input: Input) -> Result<Option<Input>> {
-        let Some(mut mode) = self.select_mode.take() else { return Ok(Some(input)) };
-        if mode.kind == select::SelectKind::Group {
-            return match input {
-                Input::Text(name) | Input::Keyword(name) => match select::select_group(self.doc()?, &self.space(), &name) {
-                    Some(hs) => Ok(Some(Input::Pick(hs))),
-                    None => {
-                        self.echo(format!("No group named \"{}\".", name.trim()));
-                        Ok(None)
-                    }
-                },
-                // Enter or Esc leaves the group name prompt.
-                Input::Cancel => Ok(Some(input)),
-                Input::Enter => Ok(None),
-                _ => {
-                    self.echo("Invalid group name.");
-                    self.select_mode = Some(mode);
-                    Ok(None)
-                }
-            };
-        }
-        match input {
-            Input::Point(p) => {
-                if mode.push(p) {
-                    return Ok(mode.select(self.doc()?, &self.space()).map(Input::Pick));
-                }
-            }
-            Input::Keyword(k) if k == "Undo" => {
-                mode.pts.pop();
-            }
-            // Enter ends a fence or polygon; with too few points the mode is dropped.
-            Input::Enter => return Ok(mode.select(self.doc()?, &self.space()).map(Input::Pick)),
-            Input::Cancel | Input::Pick(_) => return Ok(Some(input)),
-            _ => self.echo("Invalid point."),
-        }
-        self.select_mode = Some(mode);
-        Ok(None)
-    }
-
-    fn feed(&mut self, input: Option<Input>) -> Result<()> {
-        let base = if matches!(input, Some(Input::Point(_))) { self.current_prompt().and_then(|p| p.base) } else { None };
-        let Some(mut run) = self.running.take() else { return Ok(()) };
-        let step = match input {
-            Some(Input::Cancel) => Ok(Step::Cancel),
-            Some(i) => {
-                if let Input::Point(p) = &i {
-                    self.last_point = *p;
-                    if let Some(b) = base.filter(|b| b.is_finite() && p.is_finite() && b.dist(*p) > 1e-12) {
-                        self.last_segment = Some((b, *p));
-                    }
-                    // A temporary tracking point (TT) serves one point.
-                    self.tracking.release_temporary();
-                }
-                let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run.machine.input(self, i)));
-                match r {
-                    Ok(r) => r,
-                    Err(_) => Err(EngineError::Internal(run.id.clone(), "panic".into())),
-                }
-            }
-            // A command starts with no modifiers pending.
-            None => {
-                self.point_mods.clear();
-                run.machine.begin(self)
-            }
-        };
-        // Redraw what the command has added so far (LINE adds a segment per point), not only when it ends.
-        if let Ok(st) = self.state_mut()
-            && !Arc::ptr_eq(&run.before, &st.doc)
-        {
-            st.revision += 1;
-        }
-        match step {
-            Ok(Step::Continue) => {
-                self.running = Some(run);
-                Ok(())
-            }
-            Ok(Step::Done) => {
-                self.finish(run, false);
-                self.resume_suspended();
-                Ok(())
-            }
-            Ok(Step::Cancel) => {
-                self.echo("*Cancel*");
-                self.finish(run, true);
-                self.resume_suspended();
-                Ok(())
-            }
-            Err(EngineError::Internal(id, m)) => {
-                // Restore and end the command.
-                if let Ok(st) = self.state_mut() {
-                    st.doc = run.before.clone();
-                }
-                self.echo(format!("Internal error in {id}: {m}"));
-                self.resume_suspended();
-                Err(EngineError::Internal(id, m))
-            }
-            Err(e) => {
-                // Invalid input: report and keep prompting (AutoCAD re-prompts).
-                self.echo(e.to_string());
-                self.running = Some(run);
-                Ok(())
-            }
-        }
-    }
-
-    fn finish(&mut self, run: Running, cancelled: bool) {
-        // A typed selection mode or SIngle never outlives its command.
-        self.select_mode = None;
-        self.select_single = false;
-        if find_command(&run.id).is_some_and(|c| c.undoable)
-            && let Err(e) = self.refuse_non_finite(None, &run.before, &run.selection_before, &run.id)
-        {
-            self.echo(e.to_string());
-        }
-        // A command outside undo that changed the drawing (UNDO, which swapped it for an earlier
-        // one) records no undo step, as in `execute`.
-        if find_command(&run.id).is_some_and(|c| !c.undoable) && self.state().is_ok_and(|st| !Arc::ptr_eq(&run.before, &st.doc)) {
-            self.pending_window = None;
-            return;
-        }
-        self.pending_window = None;
-        self.select_mode = None;
-        let label = find_command(&run.id).map(|c| c.label).unwrap_or("Command");
-        let _ = cancelled;
-        cmd::groups::after_command(self, Some(&run.before));
-        cmd::constraints::after_command(self, Some(&run.before), true);
-        assoc::after_command(self, Some(&run.before), None);
-        if self.suspended.is_some() {
-            // A transparent command's changes belong to the undo step of the command it ran inside.
-            if let Ok(st) = self.state_mut()
-                && !Arc::ptr_eq(&run.before, &st.doc)
-            {
-                st.revision += 1;
-            }
-            return;
-        }
-        if let Ok(st) = self.state_mut()
-            && !Arc::ptr_eq(&run.before, &st.doc)
-        {
-            st.push_undo(Snapshot { label: label.to_string(), doc: run.before, selection: run.selection_before });
-            st.revision += 1;
-        }
-    }
-
-    /// After a transparent command ends, the command it interrupted prompts again.
-    fn resume_suspended(&mut self) {
-        if let Some(outer) = self.suspended.take() {
-            self.echo(format!("Resuming {} command.", outer.id.to_ascii_uppercase()));
-            self.running = Some(outer);
-        }
-    }
-
-    /// Cancel the running command (Esc). With no command, clears the selection. Inside a
-    /// transparent command, cancels it and the command it interrupted.
-    pub fn cancel(&mut self) {
-        self.point_mods.clear();
-        if self.running.is_some() {
-            if self.suspended.is_some() {
-                if let Some(nested) = self.running.take() {
-                    self.finish(nested, true);
-                }
-                self.running = self.suspended.take();
-            }
-            let _ = self.feed(Some(Input::Cancel));
-        } else {
-            self.pending_window = None;
-            self.set_selection(Vec::new());
-        }
-    }
-
-    pub fn current_prompt(&self) -> Option<Prompt> {
-        self.running.as_ref().map(|r| {
-            let p = r.machine.prompt(self);
-            match &self.select_mode {
-                Some(m) if p.accept.select => m.prompt(),
-                _ => p,
-            }
-        })
-    }
-
-    /// Whether the cursor picks objects right now, so the UI shows the pick box (PICKBOX) at the
-    /// crosshair: at prompts that select objects, and with no command running when PICKFIRST is on
-    /// (noun-verb selection).
-    pub fn picking_objects(&self) -> bool {
-        match self.current_prompt() {
-            Some(p) => p.picks_objects(),
-            None => self.settings.pickfirst,
-        }
-    }
-
-    /// The text shown on the command line: the active prompt, or "Command:".
-    pub fn prompt_text(&self) -> String {
-        match &self.running {
-            Some(r) if self.suspended.is_some() => format!(">>{} {}", r.id.to_ascii_uppercase(), r.machine.prompt(self).display()),
-            Some(r) => format!("{} {}", r.id.to_ascii_uppercase(), r.machine.prompt(self).display()),
-            None => "Command:".into(),
-        }
-    }
-
-    /// Rubber-band preview entities for the cursor.
-    pub fn preview(&self, cursor: Vec2) -> Vec<Entity> {
-        let Some(r) = &self.running else { return Vec::new() };
-        let common = self.current_common();
-        r.machine.preview(self, cursor).into_iter().map(|k| Entity { handle: Handle(0), common: common.clone(), kind: k }).collect()
-    }
-
-    /// The active command's preview as a transform of existing objects (see
-    /// [`Interactive::drag`]), with its extra rubber-band geometry as entities.
-    pub fn drag(&self, cursor: Vec2) -> Option<(Drag, Vec<Entity>)> {
-        let r = self.running.as_ref()?;
-        let d = r.machine.drag(self, cursor)?;
-        let common = self.current_common();
-        let extra = d.extra.iter().map(|k| Entity { handle: Handle(0), common: common.clone(), kind: k.clone() }).collect();
-        Some((d, extra))
-    }
-
-    /// Process one line typed at the command line (Enter pressed). Spaces separate inputs as in a
-    /// script line (see [`Session::script`]), so `MOVE L  0,0 5,5` ends the selection with the
-    /// second space and `ERASE L ` with the trailing one. Input after the command ends is ignored.
-    pub fn cmdline(&mut self, text: &str) -> Result<()> {
-        let t = text.trim_end_matches(['\r', '\n']);
-        // The command line types spaces literally at free-text prompts: the line is one input.
-        if self.current_prompt().is_some_and(|p| p.accept.text && !p.accept.point && !p.accept.number) {
-            return self.typed(t);
-        }
-        // At `Command:` leading blanks before a command name are not Enter (`" LINE"` from the
-        // control channel starts LINE); a line of only blanks still is.
-        let t = if self.running.is_none() && !t.trim().is_empty() { t.trim_start() } else { t };
-        self.input_line(t, false)
-    }
-
-    /// One line of input: each space ends an input and an empty input (two spaces in a row, a
-    /// trailing space, an empty line) is Enter, which at `Command:` repeats the last command. In a
-    /// script, a free-text prompt (TEXT/MTEXT contents) takes the rest of the line, a prompt with
-    /// keywords still splits so `I 15` reaches the keyword and the value, and the line goes on
-    /// after its command ends; at the command line the rest after the command ends is ignored.
-    fn input_line(&mut self, line: &str, script: bool) -> Result<()> {
-        let mut rest = line;
-        let mut first = true;
-        loop {
-            if self.running.is_none() {
-                if !script && !first {
-                    return Ok(());
-                }
-                // `cmd {json}`: programmatic call with parameters.
-                if let Some((name, json)) = rest.trim().split_once(' ')
-                    && json.trim_start().starts_with('{')
-                {
-                    let params: Value =
-                        serde_json::from_str(json.trim()).map_err(|e| EngineError::BadParams { cmd: name.into(), msg: e.to_string() })?;
-                    let id = cmd::resolve_alias(&name.to_ascii_lowercase());
-                    let r = self.execute(&id, &params)?;
-                    if !r.is_null() {
-                        self.echo(r.to_string());
-                    }
-                    return Ok(());
-                }
-            } else if script && self.current_prompt().is_some_and(|p| p.accept.text && !p.accept.point && !p.accept.number && p.keywords.is_empty()) {
-                return self.typed(rest);
-            }
-            first = false;
-            let (tok, more) = match rest.split_once([' ', '\t']) {
-                Some((tok, more)) => (tok, Some(more)),
-                None => (rest, None),
-            };
-            if self.running.is_some() {
-                self.typed(tok)?;
-            } else if tok.trim().is_empty() {
-                self.input(Input::Enter)?;
-            } else {
-                self.start(tok)?;
-            }
-            match more {
-                Some(more) => rest = more,
-                None => return Ok(()),
-            }
-        }
-    }
-
-    /// One token typed while a command runs.
-    fn typed(&mut self, t: &str) -> Result<()> {
-        let Some(prompt) = self.current_prompt() else { return Ok(()) };
-        let tt = t.trim();
-        if tt.is_empty() {
-            return self.input(Input::Enter);
-        }
-        // FROM, M2P, point filters, `<a` (before `'`: `'_from` is a modifier).
-        if let Some(r) = self.typed_modifier(&prompt, tt) {
-            return r;
-        }
-        // Transparent command.
-        if tt.starts_with('\'') {
-            return self.start(tt);
-        }
-        // At "Select objects" prompts the selection modes (Previous, Last, ALL) win over a command
-        // keyword sharing the letter (HATCH's "picK internal point" against `P`).
-        let selection_mode = prompt.accept.select && matches!(tt.to_ascii_lowercase().as_str(), "all" | "l" | "last" | "p" | "previous");
-        if !selection_mode
-            && let Some(k) = prompt.match_keyword(tt)
-            && !(prompt.accept.number && tt.parse::<f64>().is_ok())
-        {
-            return self.input(Input::Keyword(k));
-        }
-        if prompt.accept.point {
-            if let Some(p) = prompt::parse_point_with(tt, self.last_point, &self.angle_settings()) {
-                return self.input(Input::Point(p));
-            }
-            // Direct distance entry along the tracking path the cursor is on, from the point it
-            // comes from (an acquired or temporary tracking point needs no base point).
-            if let Some(dist) = units::parse_distance(tt).filter(|_| !prompt.accept.number)
-                && let Some((from, dir)) = self.tracking.last.as_ref().filter(|t| t.point.near(self.cursor, 1e-9)).and_then(|t| t.along())
-            {
-                return self.input(Input::Point(from + dir * dist));
-            }
-            // Direct distance entry along the rubber band.
-            if let (Some(base), Some(dist)) = (prompt.base, units::parse_distance(tt))
-                && !prompt.accept.number
-            {
-                let mut c = self.cursor;
-                if self.settings.orthomode {
-                    c = snap::iso::constrain(&self.drafting_settings(), base, c);
-                }
-                let dir = (c - base).normalized();
-                let dir = if dir == Vec2::ZERO { Vec2::X } else { dir };
-                return self.input(Input::Point(base + dir * dist));
-            }
-        }
-        self.input(Input::Text(tt.to_string()))
-    }
-
-    /// Run a script, as AutoCAD reads one: a space or a line end ends an input, and an empty
-    /// input (two spaces in a row, a space at the end of a line, an empty line) is Enter. At
-    /// free-text prompts spaces are part of the text. Lines starting with `;` are comments.
-    pub fn script(&mut self, text: &str) -> Result<()> {
-        for line in text.lines() {
-            // Trailing spaces are inputs (Enter); other trailing whitespace (`\r`) is not.
-            let line = line.trim_end_matches(|c: char| c.is_whitespace() && c != ' ');
-            if line.trim_start().starts_with(';') {
-                continue;
-            }
-            self.input_line(line, true)?;
-        }
-        Ok(())
-    }
-
-    // ---------------- undo ----------------
-
-    pub fn undo(&mut self) -> Result<Option<String>> {
-        let st = self.state_mut()?;
-        let Some(snap) = st.undo.pop() else { return Ok(None) };
-        let cur = Snapshot { label: snap.label.clone(), doc: st.doc.clone(), selection: st.selection.clone() };
-        st.doc = snap.doc;
-        st.follow_layout(&cur.doc);
-        st.selection = Vec::new();
-        st.redo.push(cur);
-        st.revision += 1;
-        Ok(Some(snap.label))
-    }
-    pub fn redo(&mut self) -> Result<Option<String>> {
-        let st = self.state_mut()?;
-        let Some(snap) = st.redo.pop() else { return Ok(None) };
-        let cur = Snapshot { label: snap.label.clone(), doc: st.doc.clone(), selection: st.selection.clone() };
-        st.doc = snap.doc;
-        st.follow_layout(&cur.doc);
-        st.selection = Vec::new();
-        st.undo.push(cur);
-        st.revision += 1;
-        Ok(Some(snap.label))
-    }
-
-    // ---------------- picking without a command ----------------
-
-    /// Open a selection window with one corner at `corner`, for press-and-drag selection
-    /// (AutoCAD's PICKDRAG = 2: a drag opens the window wherever it starts, even over an object;
-    /// the next point, where the drag ends, closes it). Only while objects are being selected: no
-    /// command running, or a command asking for objects. Returns whether a window was opened.
-    pub fn begin_window(&mut self, corner: Vec2) -> bool {
-        let during_command = self.running.is_some();
-        if !corner.is_finite() || (during_command && !self.current_prompt().is_some_and(|p| p.accept.select)) {
-            return false;
-        }
-        self.pending_window = Some(PendingWindow { corner, during_command });
-        true
-    }
-
-    /// A click with no command running: pick/toggle objects or start a selection window.
-    ///
-    /// PICKADD on (the default): picks add to the selection and Shift removes. PICKADD off: each pick
-    /// replaces the selection and Shift adds (Shift+pick on a selected object removes it).
-    pub fn idle_click(&mut self, p: Vec2, shift: bool) -> Result<()> {
-        let space = self.space();
-        let pickadd = self.settings.pickadd;
-        if let Some(pw) = self.pending_window.take() {
-            let crossing = p.x < pw.corner.x;
-            let hs = select::select_window(self.doc()?, &space, Bounds2::new(pw.corner, p), crossing);
-            let hs = cmd::groups::expand(self, hs);
-            let mut sel = if pickadd || shift { self.selection() } else { Vec::new() };
-            if shift && pickadd {
-                sel.retain(|h| !hs.contains(h));
-            } else {
-                sel.extend(hs);
-            }
-            self.set_selection(sel);
-            return Ok(());
-        }
-        let ap = self.pixel_size() * self.settings.pickbox.max(1.0) * 1.5;
-        match select::pick(self.doc()?, &space, p, ap) {
-            Some(h) => {
-                // With group selection the object's selectable groups come (or go) with it.
-                let hs = cmd::groups::expand(self, vec![h]);
-                let mut sel = if pickadd || shift { self.selection() } else { Vec::new() };
-                let had = sel.contains(&h);
-                if shift && (pickadd || had) {
-                    sel.retain(|x| !hs.contains(x));
-                } else if !had {
-                    sel.extend(hs);
-                }
-                self.set_selection(sel);
-            }
-            None => self.pending_window = Some(PendingWindow { corner: p, during_command: false }),
-        }
-        Ok(())
-    }
-
-    /// Remember the selection used by a command as "Previous".
-    pub fn remember_selection(&mut self, sel: &[Handle]) {
-        if let Ok(st) = self.state_mut() {
-            st.previous_selection = sel.to_vec();
-        }
-    }
-
-    // ---------------- views ----------------
-
-    /// The limits of the space being edited: the sheet in paper space, else LIMMIN/LIMMAX.
-    pub fn zoom_limits(&self) -> Result<Bounds2> {
-        let d = self.doc()?;
-        if let Space::Paper(name) = self.space()
-            && let Some(sheet) = cadcraft_render::sheet(d, &name)
-        {
-            return Ok(sheet.bounds());
-        }
-        let lo = d.header.point("LIMMIN").map(|p| p.xy()).unwrap_or(Vec2::ZERO);
-        let hi = d.header.point("LIMMAX").map(|p| p.xy()).unwrap_or(Vec2::new(12.0, 9.0));
-        Ok(Bounds2::new(lo, hi))
-    }
-
-    pub fn zoom_extents(&mut self) -> Result<()> {
-        let space = self.space();
-        let ext = self.doc()?.extents(&space);
-        let (w, h) = self.viewport_px;
-        let ext = if ext.is_empty() { self.zoom_limits()? } else { ext };
-        let st = self.state_mut()?;
-        let aspect = st.zoom_aspect(w / h.max(1.0));
-        let height = ext.height().max(ext.width() / aspect.max(1e-6)).max(1e-6) * 1.05;
-        st.set_zoom_frame(View { center: ext.center(), height });
-        Ok(())
-    }
-
-    /// Zoom by `factor` (> 1 zooms in) keeping `about` fixed on screen.
-    pub fn zoom_about(&mut self, factor: f64, about: Vec2) -> Result<()> {
-        if !(factor.is_finite() && factor > 0.0) {
-            return Ok(());
-        }
-        let st = self.state_mut()?;
-        let v = st.view();
-        let h = (v.height / factor).clamp(1e-9, 1e12);
-        let k = h / v.height;
-        let c = about + (v.center - about) * k;
-        st.set_view_quiet(View { center: c, height: h });
-        Ok(())
+    /// The running interactive command id, or `None` if the command line is idle.
+    pub fn active_command_id(&self) -> Option<&str> {
+        self.running.as_ref().map(|r| r.id.as_str())
     }
 
     /// Serializable summary for inspect/automation.
@@ -1459,6 +579,7 @@ impl Session {
                 serde_json::json!({
                     "index": i, "title": d.title, "path": d.path, "dirty": d.is_dirty(),
                     "entities": d.doc.entity_count(), "active": i == self.active, "revision": d.revision,
+                    "blockEditor": d.block_editor(),
                 })
             })
             .collect();
@@ -1474,3 +595,7 @@ impl Session {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+#[path = "../tests/support/temp_dir.rs"]
+mod temp_dir;

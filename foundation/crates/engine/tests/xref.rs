@@ -2,34 +2,48 @@
 //! loading with `xref|name` symbols, saving only the reference, reopening, Reload/Unload/Detach/
 //! Path, Bind and XBIND, overlays, missing files, circular and deeply nested references.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 
 use cadcraft_engine::Session;
 use cadcraft_engine::cmd::file::{IoHooks, set_io};
 use cadcraft_engine::doc::color::Color;
-use cadcraft_engine::doc::geom::Vec3;
-use cadcraft_engine::doc::{Block, Circle, Drawing, Entity, EntityKind, Handle, Insert, Layer, Line, MAX_BLOCK_DEPTH, XrefStatus};
+use cadcraft_engine::doc::geom::{Bounds2, Vec3};
+use cadcraft_engine::doc::{
+    Block, Circle, DimStyle, Drawing, Entity, EntityKind, Handle, Insert, Layer, Line, Linetype, MAX_BLOCK_DEPTH, TextStyle, XrefStatus,
+};
 use serde_json::json;
+
+#[path = "support/temp_dir.rs"]
+mod temp_dir;
+
+use temp_dir::TempDir;
+
+thread_local! {
+    static CHILD_READS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
 
 fn hooks() {
     set_io(IoHooks {
-        read: |b, name| cadcraft_io::read(b, name).map_err(|e| e.to_string()),
+        read: |b, name| {
+            if Path::new(name).ends_with("shared.dxf") {
+                CHILD_READS.set(CHILD_READS.get() + 1);
+            }
+            cadcraft_io::read(b, name).map_err(|e| e.to_string())
+        },
         write: |d, name| cadcraft_io::write(d, name).map_err(|e| e.to_string()),
         plot: None,
     });
 }
 
-/// A fresh folder for one test.
-fn folder(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("cadcraft-xref-{}-{tag}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
+/// A fresh folder for one test, removed when the test ends.
+fn folder(tag: &str) -> TempDir {
+    TempDir::new(&format!("xref-{tag}"))
 }
 
 fn save(d: &Drawing, path: &Path) {
-    std::fs::write(path, cadcraft_io::write(d, &path.to_string_lossy()).unwrap()).unwrap();
+    cadcraft_io::dwg_worker::allow_in_process();
+    std::fs::write(path, cadcraft_io::write(d, path).unwrap()).unwrap();
 }
 
 fn line(d: &mut Drawing, layer: &str, a: (f64, f64), b: (f64, f64)) {
@@ -50,6 +64,7 @@ fn insert(block: &str, x: f64) -> EntityKind {
         rows: 1,
         col_spacing: 0.0,
         row_spacing: 0.0,
+        clip: None,
     })
 }
 
@@ -118,12 +133,14 @@ fn attach_loads_the_file_and_saving_keeps_only_the_reference() {
     let ext = d.extents(&cadcraft_engine::doc::Space::Model);
     assert!(ext.max.x >= 110.0 - 1e-9, "the xref is drawn where it was placed: {ext:?}");
 
-    // Saved: the xref block with its path and no objects, and none of its symbols.
+    // Saved: the xref block with its path and no objects, and none of its symbols but its layers
+    // (their settings in the host are the host's, #886).
     s.execute("qsave", &json!({})).unwrap();
     let saved = cadcraft_io::read(&std::fs::read(&host).unwrap(), "host.dxf").unwrap();
     let b = saved.block("site").unwrap();
     assert_eq!((b.xref_path.as_deref(), b.entities.len()), (Some("site.dxf"), 0));
-    assert!(saved.layers.iter().all(|l| !l.name.contains('|')));
+    assert_eq!(saved.layer("site|Walls").map(|l| l.color), Some(Color::Index(1)));
+    assert!(saved.linetypes.iter().all(|t| !t.name.contains('|')), "only the ones its layers use");
     assert!(saved.blocks.keys().all(|n| !n.contains('|')));
 
     // Reopened: loaded again from the file.
@@ -132,6 +149,37 @@ fn attach_loads_the_file_and_saving_keeps_only_the_reference() {
     assert_eq!(status(&t, "site"), Some(XrefStatus::Loaded));
     assert_eq!(objects(&t, "site"), 2);
     assert!(has_layer(&t, "site|Walls"));
+}
+
+#[test]
+fn xref_layer_overrides_survive_save_and_reopen_in_dxf_and_dwg() {
+    // #886: a colour and a freeze set in the host on the xref's layers are the host's (AutoCAD,
+    // VISRETAIN = 1), so they come back after saving and reopening instead of the xref's own.
+    hooks();
+    let dir = folder("overrides");
+    let mut x = site();
+    x.linetypes.push(Linetype::simple("Dashed", "Dashed", &[0.5, -0.25]));
+    x.layers.push(Layer { name: "Doors".into(), color: Color::Index(3), linetype: "Dashed".into(), ..Layer::default() });
+    save(&x, &dir.join("site.dxf"));
+    for ext in ["dxf", "dwg"] {
+        let host = dir.join(format!("host.{ext}"));
+        save(&host_with(&[("site.dxf", false)]), &host);
+        let mut s = Session::new();
+        open(&mut s, &host);
+        let d = s.doc_mut().unwrap();
+        d.layer_mut("site|Walls").unwrap().color = Color::Index(252);
+        d.layer_mut("site|Doors").unwrap().frozen = true;
+        s.execute("qsave", &json!({})).unwrap();
+
+        let mut t = Session::new();
+        open(&mut t, &host);
+        assert_eq!(status(&t, "site"), Some(XrefStatus::Loaded), "{ext}");
+        let d = t.doc().unwrap();
+        assert_eq!(d.layer("site|Walls").map(|l| l.color), Some(Color::Index(252)), "{ext}: the host's colour, not the xref's red");
+        assert_eq!(d.layer("site|Doors").map(|l| (l.frozen, l.color)), Some((true, Color::Index(3))), "{ext}: frozen in the host");
+        assert_eq!(d.layer("site|Doors").map(|l| l.linetype.as_str()), Some("site|Dashed"), "{ext}: its linetype is still the xref's");
+        assert!(d.linetype("site|Dashed").is_some(), "{ext}");
+    }
 }
 
 #[test]
@@ -153,6 +201,28 @@ fn reload_unload_path_and_detach() {
     s.execute("-xref", &json!({ "option": "reload", "names": "SITE" })).unwrap();
     assert_eq!(objects(&s, "site"), 3, "reload reads the file again");
     assert!(s.doc().unwrap().layer("site|Walls").unwrap().frozen);
+
+    // `exact`: a name is literal, so `#` or `*` in it doesn't reach other xrefs.
+    assert!(s.execute("-xref", &json!({ "option": "reload", "names": "s#te", "exact": true })).is_err());
+    assert!(s.execute("-xref", &json!({ "option": "reload", "names": "*", "exact": true })).is_err());
+    s.execute("-xref", &json!({ "option": "reload", "names": "SITE", "exact": true })).unwrap();
+
+    // Two xrefs that differ only by case: an exact selection of both is refused before anything loads,
+    // and reload-all loads one of them once.
+    let mut twin = Block::new("SITE");
+    twin.xref_path = Some("site.dxf".into());
+    s.doc_mut().unwrap().blocks.insert("SITE".into(), Arc::new(twin));
+    assert!(s.execute("-xref", &json!({ "option": "reload", "names": ["site", "SITE"], "exact": true })).is_err());
+    let r = s.execute("-xref", &json!({ "option": "reload" })).unwrap();
+    assert_eq!(r["xrefs"].as_array().map(Vec::len), Some(1));
+    // Detaching one of them, or giving both a new path, is refused before anything changes.
+    assert!(s.execute("-xref", &json!({ "option": "detach", "names": "site", "exact": true })).is_err());
+    assert!(s.doc().unwrap().block("site").is_some());
+    assert!(s.execute("-xref", &json!({ "option": "path", "names": "*", "path": "other.dxf" })).is_err());
+    for k in ["site", "SITE"] {
+        assert_eq!(s.doc().unwrap().blocks.get(k).and_then(|b| b.xref_path.clone()).as_deref(), Some("site.dxf"), "{k}");
+    }
+    s.doc_mut().unwrap().blocks.remove("SITE");
 
     s.execute("-xref", &json!({ "option": "unload", "names": "site" })).unwrap();
     assert_eq!((status(&s, "site"), objects(&s, "site")), (Some(XrefStatus::Unloaded), 0));
@@ -236,6 +306,43 @@ fn overlays_do_not_load_in_the_drawings_that_reference_their_host() {
 }
 
 #[test]
+fn shared_source_decodes_once_but_expands_for_each_branch() {
+    hooks();
+    CHILD_READS.set(0);
+    let dir = folder("shared");
+    let host = dir.join("host.dxf");
+    save(&host_with(&[("left.dxf", false), ("right.dxf", false)]), &host);
+    for parent in ["left.dxf", "right.dxf"] {
+        save(&host_with(&[("shared.dxf", false)]), &dir.join(parent));
+    }
+    // The edge back to left is circular under left, but legal under right.
+    let mut child = host_with(&[("left.dxf", false), ("overlay.dxf", true)]);
+    child.layers.push(Layer { name: "Walls".into(), ..Layer::default() });
+    line(&mut child, "Walls", (0., 0.), (1., 1.));
+    save(&child, &dir.join("shared.dxf"));
+    save(&site(), &dir.join("overlay.dxf"));
+    let mut s = Session::new();
+    open(&mut s, &host);
+    assert_eq!(CHILD_READS.get(), 1);
+    for parent in ["left", "right"] {
+        let key = format!("{parent}|shared");
+        assert_eq!(objects(&s, &key), child.model.len());
+        assert!(has_layer(&s, &format!("{key}|Walls")));
+        assert_eq!(objects(&s, &format!("{key}|overlay")), 0);
+    }
+    assert_eq!(objects(&s, "left|shared|left"), 0);
+    assert!(objects(&s, "right|shared|left") > 0);
+    assert_eq!(objects(&s, "right|shared|left|shared"), 0);
+
+    line(&mut child, "Walls", (2., 2.), (3., 3.));
+    save(&child, &dir.join("shared.dxf"));
+    let mut reopened = Session::new();
+    open(&mut reopened, &host);
+    assert_eq!(CHILD_READS.get(), 2);
+    assert_eq!(objects(&reopened, "right|shared"), child.model.len());
+}
+
+#[test]
 fn circular_and_deeply_nested_references_are_bounded() {
     hooks();
     let dir = folder("cycle");
@@ -265,6 +372,223 @@ fn circular_and_deeply_nested_references_are_bounded() {
     assert_eq!(status(&t, "f1"), Some(XrefStatus::Loaded));
     let depth = t.doc().unwrap().blocks.keys().map(|k| k.matches('|').count()).max().unwrap_or(0);
     assert!(depth <= MAX_BLOCK_DEPTH, "nesting is bounded: {depth}");
+}
+
+/// Bind renames the xref's layers and their linetypes, and a saved layer state follows both.
+#[test]
+fn a_layer_state_follows_the_layers_bind_renames() {
+    hooks();
+    let dir = folder("bind-layer-state");
+    let mut site = site();
+    site.linetypes.push(Linetype::simple("Fence", "Fence", &[0.5, -0.25]));
+    site.layer_mut("Walls").unwrap().linetype = "Fence".into();
+    save(&site, &dir.join("site.dxf"));
+    let host = dir.join("host.dxf");
+    save(&host_with(&[("site.dxf", false)]), &host);
+    for (insert, bound, linetype) in [(false, "site$0$Walls", "site$0$Fence"), (true, "Walls", "Fence")] {
+        let mut s = Session::new();
+        open(&mut s, &host);
+        s.execute("layerstate.save", &json!({ "name": "PRESET" })).unwrap();
+        let saved = s.doc().unwrap().layer("site|Walls").unwrap().color;
+        s.execute("-xref", &json!({ "option": "bind", "names": "site", "insert": insert })).unwrap();
+        s.execute("layer.set", &json!({ "name": bound, "color": 5, "linetype": "Continuous" })).unwrap();
+        s.execute("layerstate.restore", &json!({ "name": "PRESET" })).unwrap();
+        let l = s.doc().unwrap().layer(bound).unwrap();
+        assert_eq!((l.color, l.linetype.as_str()), (saved, linetype));
+    }
+}
+
+fn xbind_layer_fixture(tag: &str, layer_collision: bool, linetype_collision: bool) -> (TempDir, Session) {
+    hooks();
+    let dir = folder(tag);
+    let mut source = site();
+    source.layers.iter_mut().find(|l| l.name == "Walls").unwrap().linetype = "GuideDash".into();
+    source.layers.push(Layer { name: "Roof".into(), linetype: "GuideDash".into(), ..Layer::default() });
+    source.linetypes.push(Linetype::simple("GuideDash", "Source dash", &[2.0, -1.0]));
+    // Degrees in the file and radians in the drawing: a save and reopen changes its last digit.
+    source.text_styles.push(TextStyle { name: "Slant".into(), oblique: 12f64.to_radians(), ..TextStyle::default() });
+    source.dim_styles.push(DimStyle { name: "Slant".into(), text_style: "Slant".into(), ..DimStyle::default() });
+    save(&source, &dir.join("site.dxf"));
+    let host_path = dir.join("host.dxf");
+    let mut host = host_with(&[("site.dxf", false)]);
+    if layer_collision {
+        host.layers.push(Layer { name: "SITE$0$WALLS".into(), color: Color::Index(5), ..Layer::default() });
+    }
+    if linetype_collision {
+        host.linetypes.push(Linetype::simple("SITE$0$GUIDEDASH", "Host dash", &[7.0, -3.0]));
+    }
+    save(&host, &host_path);
+    let mut s = Session::new();
+    open(&mut s, &host_path);
+    assert_eq!(status(&s, "site"), Some(XrefStatus::Loaded));
+    assert_eq!(s.doc().unwrap().layer("site|Walls").unwrap().linetype, "site|GuideDash");
+    (dir, s)
+}
+
+#[test]
+fn xbind_layer_uses_the_zero_suffix_when_free() {
+    let (_dir, mut s) = xbind_layer_fixture("xbind-free", false, false);
+    let result = s.execute("xbind", &json!({ "type": "layer", "names": "site|Walls" })).unwrap();
+    assert_eq!(result["bound"], json!(["site$0$Walls"]));
+    let d = s.doc().unwrap();
+    let copied = d.layer("site$0$Walls").unwrap();
+    assert_eq!(copied.color, Color::Index(1));
+    assert_eq!(copied.linetype, "site$0$GuideDash");
+    assert_eq!(d.linetype(&copied.linetype).unwrap().pattern_length(), 3.0);
+}
+
+#[test]
+fn xbind_layer_does_not_reuse_an_unrelated_local_layer() {
+    let (dir, mut s) = xbind_layer_fixture("xbind-layer-collision", true, false);
+    let result = s.execute("xbind", &json!({ "type": "layer", "names": "site|Walls" })).unwrap();
+    let d = s.doc().unwrap();
+    assert_eq!(d.layer("site$0$Walls").unwrap().color, Color::Index(5));
+    assert_eq!(result["bound"], json!(["site$1$Walls"]));
+    assert_eq!(d.layer("site$1$Walls").unwrap().color, Color::Index(1));
+    assert_eq!(d.layer("site|Walls").unwrap().color, Color::Index(1));
+
+    s.execute("qsave", &json!({})).unwrap();
+    std::fs::remove_file(dir.join("site.dxf")).unwrap();
+    let mut reopened = Session::new();
+    open(&mut reopened, &dir.join("host.dxf"));
+    let d = reopened.doc().unwrap();
+    assert_eq!(d.layer("site$0$Walls").unwrap().color, Color::Index(5));
+    assert_eq!(d.layer("site$1$Walls").unwrap().color, Color::Index(1));
+}
+
+#[test]
+fn xbind_layer_does_not_reuse_an_unrelated_local_linetype() {
+    let (_dir, mut s) = xbind_layer_fixture("xbind-linetype-collision", false, true);
+    let result = s.execute("xbind", &json!({ "type": "layer", "names": "site|Walls" })).unwrap();
+    assert_eq!(result["bound"], json!(["site$0$Walls"]));
+    let d = s.doc().unwrap();
+    assert_eq!(d.linetype("site$0$GuideDash").unwrap().pattern_length(), 10.0);
+    let copied = d.layer("site$0$Walls").unwrap();
+    assert_eq!(copied.linetype, "site$1$GuideDash");
+    assert_eq!(d.linetype(&copied.linetype).unwrap().pattern_length(), 3.0);
+}
+
+#[test]
+fn xbind_layer_shares_a_copied_linetype_within_one_command() {
+    let (_dir, mut s) = xbind_layer_fixture("xbind-shared-linetype", false, true);
+    let result = s.execute("xbind", &json!({ "type": "layer", "names": ["site|Walls", "site|Roof"] })).unwrap();
+    assert_eq!(result["bound"].as_array().unwrap().len(), 2);
+    let d = s.doc().unwrap();
+    for name in ["site$0$Walls", "site$0$Roof"] {
+        assert_eq!(d.layer(name).unwrap().linetype, "site$1$GuideDash");
+    }
+    assert!(d.linetype("site$2$GuideDash").is_none());
+}
+
+#[test]
+fn xbind_layer_reuses_equal_local_definitions_across_commands() {
+    let (_dir, mut s) = xbind_layer_fixture("xbind-repeat", false, true);
+    let mut bound = Vec::new();
+    for name in ["site|Walls", "site|Roof", "site|Walls"] {
+        let result = s.execute("xbind", &json!({ "type": "layer", "names": name })).unwrap();
+        bound.push(result["bound"][0].as_str().unwrap().to_string());
+    }
+    assert_eq!(bound, ["site$0$Walls", "site$0$Roof", "site$0$Walls"]);
+    let d = s.doc().unwrap();
+    for name in ["site$0$Walls", "site$0$Roof"] {
+        assert_eq!(d.layer(name).unwrap().linetype, "site$1$GuideDash");
+    }
+    assert_eq!(d.linetype("site$0$GuideDash").unwrap().pattern_length(), 10.0);
+    assert_eq!(d.linetype("site$1$GuideDash").unwrap().pattern_length(), 3.0);
+    assert!(d.linetype("site$2$GuideDash").is_none());
+    assert!(d.layer("site$1$Walls").is_none());
+}
+
+#[test]
+fn xbind_styles_are_reused_after_reopening_and_a_changed_last_height() {
+    let (dir, _) = xbind_layer_fixture("xbind-style-repeat", false, false);
+    let bind = |s: &mut Session, ext: &str| {
+        let r = s.execute("xbind", &json!({ "type": "dimstyle", "names": "site|Slant" })).unwrap();
+        assert_eq!(r["bound"], json!(["site$0$Slant"]), "{ext}");
+        let d = s.doc().unwrap();
+        assert_eq!(d.dim_style("site$0$Slant").unwrap().text_style, "site$0$Slant", "{ext}");
+        assert!(d.text_style("site$1$Slant").is_none() && d.dim_style("site$1$Slant").is_none(), "{ext}");
+    };
+    let path = dir.join("site.dxf");
+    let original = std::fs::read(&path).unwrap();
+    for ext in ["dxf", "dwg"] {
+        std::fs::write(&path, &original).unwrap();
+        let host = dir.join(format!("host.{ext}"));
+        save(&host_with(&[("site.dxf", false)]), &host);
+        let mut s = Session::new();
+        open(&mut s, &host);
+        bind(&mut s, ext);
+        // Twice: the saved copy is the one whose angle has been through the file again.
+        for _ in 0..2 {
+            s.execute("qsave", &json!({})).unwrap();
+            s = Session::new();
+            open(&mut s, &host);
+            bind(&mut s, ext);
+        }
+
+        // The referenced file has stored another last-used height since.
+        let mut source = cadcraft_io::read(&original, "site.dxf").unwrap();
+        source.text_styles.iter_mut().for_each(|t| t.last_height = 3.7);
+        save(&source, &path);
+        let mut s = Session::new();
+        open(&mut s, &host);
+        assert_eq!(s.doc().unwrap().text_style("site|Slant").unwrap().last_height, 3.7, "{ext}");
+        bind(&mut s, ext);
+    }
+}
+
+#[test]
+fn xbind_block_reuses_an_equal_copy_across_commands_and_reopening() {
+    hooks();
+    let dir = folder("xbind-block-repeat");
+    // Grove places Tree. A DWG save changes its hatch (the boundary object isn't in the block) and
+    // the last digit of its xline's direction.
+    let mut source = site();
+    let mut grove = Block::new("Grove");
+    let hatch = json!({ "type": "hatch", "pattern": "SOLID", "solid": true, "associative": true, "loops": [{
+        "vertices": [{ "p": { "x": 0, "y": 0 }, "bulge": 0 }, { "p": { "x": 1, "y": 0 }, "bulge": 0 }, { "p": { "x": 1, "y": 1 }, "bulge": 0 }],
+        "sources": [999],
+    }] });
+    let d = std::f64::consts::FRAC_1_SQRT_2;
+    let xline = json!({ "type": "xLine", "base": { "x": 0, "y": 0, "z": 0 }, "dir": { "x": d, "y": d, "z": 0 } });
+    for kind in [insert("Tree", 1.0), serde_json::from_value(hatch).unwrap(), serde_json::from_value(xline).unwrap()] {
+        grove.entities.push(Entity::new(source.new_handle(), kind));
+    }
+    source.blocks.insert("Grove".into(), Arc::new(grove));
+    save(&source, &dir.join("site.dxf"));
+
+    for ext in ["dxf", "dwg"] {
+        let path = dir.join(format!("host.{ext}"));
+        let mut host = host_with(&[("site.dxf", false)]);
+        // A different local block has the name Tree would take first.
+        host.blocks.insert("SITE$0$TREE".into(), Arc::new(Block::new("SITE$0$TREE")));
+        save(&host, &path);
+        let bind = |s: &mut Session| {
+            let r = s.execute("xbind", &json!({ "type": "block", "names": "site|Grove" })).unwrap();
+            (r["bound"][0].as_str().unwrap().to_string(), s.doc().unwrap().blocks.len())
+        };
+        let mut s = Session::new();
+        open(&mut s, &path);
+        let first = bind(&mut s);
+        assert_eq!(first.0, "site$0$Grove", "{ext}");
+        assert!(s.doc().unwrap().block("site$1$Tree").is_some(), "{ext}");
+        assert_eq!(bind(&mut s), first, "{ext}: nothing added");
+        s.execute("qsave", &json!({})).unwrap();
+        let mut reopened = Session::new();
+        open(&mut reopened, &path);
+        assert_eq!(bind(&mut reopened), first, "{ext}: nothing added after reopening");
+    }
+
+    // A changed nested block gets a new number, and so does the block placing it.
+    let mut tree = Block::new("Tree");
+    tree.entities.push(Entity::new(Handle(0x50), EntityKind::Circle(Circle { center: Vec3::ZERO, radius: 2.0 })));
+    source.blocks.insert("Tree".into(), Arc::new(tree));
+    save(&source, &dir.join("site.dxf"));
+    let mut s = Session::new();
+    open(&mut s, &dir.join("host.dxf"));
+    let r = s.execute("xbind", &json!({ "type": "block", "names": "site|Grove" })).unwrap();
+    assert_eq!(r["bound"], json!(["site$1$Grove"]));
+    assert!(s.doc().unwrap().block("site$2$Tree").is_some());
 }
 
 #[test]
@@ -317,6 +641,70 @@ fn bind_makes_the_xref_part_of_the_drawing() {
     open(&mut u, &host2);
     u.execute("-xref", &json!({ "option": "unload" })).unwrap();
     assert!(u.execute("-xref", &json!({ "option": "bind" })).is_err());
+}
+
+/// A host with a layer Hidden and an xref "part": a 20 x 20 square, and a 10 x 10 one inside it on
+/// "part|Hidden", which the active viewport freezes. Returns the reference's handle too.
+fn frozen_part(dir: &TempDir) -> (Session, String) {
+    let mut part = Drawing::new_metric();
+    for (layer, a, b) in [("0", 0.0, 20.0), ("Hidden", 5.0, 15.0)] {
+        for (p, q) in [((a, a), (b, a)), ((b, a), (b, b)), ((b, b), (a, b)), ((a, b), (a, a))] {
+            line(&mut part, layer, p, q);
+        }
+    }
+    let hidden = || Layer { name: "Hidden".into(), ..Layer::default() };
+    part.layers.push(hidden());
+    save(&part, &dir.join("part.dxf"));
+    let host = dir.join("host.dxf");
+    let mut d = Drawing::new_metric();
+    d.layers.push(hidden());
+    save(&d, &host);
+    let mut s = Session::new();
+    open(&mut s, &host);
+    s.execute("xattach", &json!({ "path": "part.dxf", "at": [0, 0] })).unwrap();
+    let xref = s.doc().unwrap().model.iter().next().unwrap().handle.hex();
+    s.execute("layout.set", &json!({ "name": "Layout1" })).unwrap();
+    let v = s.execute("mview", &json!({ "p1": [20, 20], "p2": [220, 120] })).unwrap()["viewports"][0].clone();
+    s.execute("vplayer", &json!({ "handles": [v], "freeze": ["part|Hidden"] })).unwrap();
+    s.execute("mspace", &json!({ "handle": v })).unwrap();
+    (s, xref)
+}
+
+/// Whether the drawing's hatch is associative, and its left edge, width and height.
+fn hatch_fill(s: &Session) -> (bool, [f64; 3]) {
+    let h = s.doc().unwrap().model.iter().find_map(|e| if let EntityKind::Hatch(h) = &e.kind { Some(h) } else { None }).unwrap();
+    let b = Bounds2::from_points(h.loops.iter().flat_map(|l| l.vertices.iter().map(|v| v.p)));
+    (h.associative, [b.min.x, b.width(), b.height()].map(f64::round))
+}
+
+/// A hatch made in a viewport that hides a layer of the xref is still traced without that layer
+/// when Bind merges it into the host's layer of the same name.
+#[test]
+fn bind_into_a_layer_of_the_host_keeps_a_hatch_made_without_it() {
+    hooks();
+    let (mut s, xref) = frozen_part(&folder("bind-hatch"));
+    s.execute("hatch", &json!({ "points": [[10, 10]], "pattern": "ANSI31" })).unwrap();
+    s.execute("-xref", &json!({ "option": "bind", "insert": true })).unwrap();
+    s.execute("move", &json!({ "handles": [xref], "from": [0, 0], "to": [100, 0] })).unwrap();
+    assert_eq!(hatch_fill(&s), (true, [100.0, 20.0, 20.0]));
+}
+
+/// The hatch's boundary also has a block of the host on that layer, which the viewport shows: no
+/// layers left out give the hatch any more, so it keeps its shape and lets go of its objects.
+#[test]
+fn bind_into_a_layer_the_hatch_also_uses_unlinks_it_as_it_is() {
+    hooks();
+    let (mut s, xref) = frozen_part(&folder("bind-hatch-shared"));
+    let wall = s.execute("line", &json!({ "points": [[-5, 12], [25, 12]] })).unwrap()["handles"][0].clone();
+    s.execute("properties.set", &json!({ "handles": [wall], "layer": "Hidden" })).unwrap();
+    s.execute("block", &json!({ "name": "WALL", "base": [0, 0], "handles": [wall] })).unwrap();
+    let wall = s.doc().unwrap().model.iter().find(|e| matches!(&e.kind, EntityKind::Insert(i) if i.block == "WALL")).unwrap().handle.hex();
+    s.execute("hatch", &json!({ "points": [[10, 6]], "pattern": "ANSI31" })).unwrap();
+    assert_eq!(hatch_fill(&s), (true, [0.0, 20.0, 12.0]));
+    s.execute("-xref", &json!({ "option": "bind", "insert": true })).unwrap();
+    assert!(s.log.iter().any(|l| l.contains("no longer associative")), "{:?}", s.log);
+    s.execute("move", &json!({ "handles": [xref, wall], "from": [0, 0], "to": [100, 0] })).unwrap();
+    assert_eq!(hatch_fill(&s), (false, [0.0, 20.0, 12.0]));
 }
 
 #[test]
@@ -401,4 +789,189 @@ fn hostile_xref_input_never_panics() {
     }
     let _ = s.execute("xopen", &json!({ "name": "nothing" }));
     let _ = s.execute("xopen", &json!({}));
+}
+
+/// A drawing with xrefs `(name, saved path)`, each placed at 0,0.
+fn host_with_paths(xrefs: &[(&str, &str)]) -> Drawing {
+    let mut d = Drawing::new_metric();
+    for (name, path) in xrefs {
+        let mut b = Block::new(name);
+        b.xref_path = Some(path.to_string());
+        d.blocks.insert(name.to_string(), Arc::new(b));
+        let h = d.new_handle();
+        d.model.push(Entity::new(h, insert(name, 0.0)));
+    }
+    d
+}
+
+#[test]
+fn saved_xref_paths_are_followed_beside_the_host_or_on_this_computer_only() {
+    hooks();
+    let base = folder("saved-paths");
+    let (dir, elsewhere) = (base.join("plans"), base.join("elsewhere"));
+    std::fs::create_dir_all(dir.join("parts")).unwrap();
+    std::fs::create_dir_all(&elsewhere).unwrap();
+    save(&site(), &elsewhere.join("far.dxf"));
+    // A part beside the host that references drawings the same ways.
+    let mut nested = vec![("unc", r"\\192.0.2.1\share\far.dxf".to_string())];
+    // Read as a local path by Linux, and as a network path by the resolver.
+    let far_slashes = format!("/{}", elsewhere.join("far.dxf").display());
+    if cfg!(unix) {
+        nested.push(("slashes", far_slashes.clone()));
+    }
+    let mut part = host_with_paths(&nested.iter().map(|(n, p)| (*n, p.as_str())).collect::<Vec<_>>());
+    line(&mut part, "0", (0.0, 0.0), (1.0, 1.0));
+    save(&part, &dir.join("parts").join("part.dxf"));
+
+    let mut xrefs = vec![
+        ("unc", r"\\192.0.2.1\share\far.dxf".to_string()),
+        ("url", "file://192.0.2.1/s/far.dxf".to_string()),
+        ("part", "parts/part.dxf".to_string()),
+    ];
+    if cfg!(unix) {
+        xrefs.push(("slashes", far_slashes.clone()));
+    }
+    let host = dir.join("host.dxf");
+    save(&host_with_paths(&xrefs.iter().map(|(n, p)| (*n, p.as_str())).collect::<Vec<_>>()), &host);
+    let mut s = Session::new();
+    open(&mut s, &host);
+
+    assert_eq!(status(&s, "part"), Some(XrefStatus::Loaded), "a relative path beside the host: {:?}", s.log);
+    assert_eq!(objects(&s, "part"), 1 + nested.len(), "the part's line and references, with nothing loaded into them");
+    for name in ["unc", "url", "slashes"].into_iter().take(xrefs.len() - 1) {
+        assert_eq!((status(&s, name), objects(&s, name)), (Some(XrefStatus::Unresolved), 0), "{name}: {:?}", s.log);
+        assert!(s.log.iter().any(|m| m.contains(&format!("\"{name}\" not loaded")) && m.contains("another computer")), "{name}: {:?}", s.log);
+    }
+    assert!(s.log.iter().any(|m| m.contains("nested xref \"unc\" not loaded") && m.contains("another computer")), "{:?}", s.log);
+    if cfg!(unix) {
+        assert!(s.log.iter().any(|m| m.contains("nested xref \"slashes\" not loaded")), "{:?}", s.log);
+    }
+    let r = s.execute("-xref", &json!({ "option": "?" })).unwrap();
+    let found: Vec<(&str, bool)> = r["xrefs"].as_array().unwrap().iter().map(|x| (x["name"].as_str().unwrap(), x["foundAt"].is_string())).collect();
+    assert!(found.iter().all(|(n, f)| *f == (*n == "part")), "{found:?}");
+    assert!(s.execute("xopen", &json!({ "name": "unc" })).unwrap_err().to_string().contains("another computer"));
+    // Reloading follows the saved path the same way.
+    s.execute("-xref", &json!({ "option": "reload", "names": "*" })).unwrap();
+    assert_eq!(status(&s, "unc"), Some(XrefStatus::Unresolved));
+
+    // A path the user gives is used as given.
+    let far = elsewhere.join("far.dxf");
+    s.execute("-xref", &json!({ "option": "path", "names": "unc", "path": far.to_str().unwrap() })).unwrap();
+    assert_eq!(status(&s, "unc"), Some(XrefStatus::Loaded));
+}
+
+/// A reference saved on Windows with different letter case (`..\XR\PLAN.DWG` for
+/// `../xr/plan.dxf`) is still found on case-sensitive file systems.
+#[test]
+fn saved_xref_paths_ignore_letter_case() {
+    hooks();
+    let base = folder("case");
+    std::fs::create_dir_all(base.join("host")).unwrap();
+    std::fs::create_dir_all(base.join("Xr")).unwrap();
+    save(&site(), &base.join("Xr").join("Plan.dxf"));
+    let host = base.join("host").join("host.dxf");
+    save(&host_with_paths(&[("plan", r"..\XR\PLAN.DXF")]), &host);
+    let mut s = Session::new();
+    open(&mut s, &host);
+    assert_eq!(status(&s, "plan"), Some(XrefStatus::Loaded), "{:?}", s.log);
+    assert!(objects(&s, "plan") > 0);
+}
+
+/// Save `host` as a DXF file that stores no view: the writer always stores one (the extents, when
+/// the drawing holds none), so the view centre (12/22) is taken out of the `*Active` record
+/// written. A DXF file that keeps its tile (and its twist) but no view, as other programs may
+/// write one.
+fn save_without_view(host: &Drawing, path: &Path) {
+    cadcraft_io::dwg_worker::allow_in_process();
+    let text = String::from_utf8(cadcraft_io::write(host, path).unwrap()).unwrap();
+    let lines: Vec<&str> = text.lines().collect();
+    let (mut kept, mut in_active, mut dropped) = (Vec::new(), false, 0);
+    for pair in lines.chunks(2) {
+        let code = pair[0].trim();
+        if code == "0" {
+            in_active = false;
+        }
+        if code == "2" && pair.get(1).is_some_and(|v| v.trim().eq_ignore_ascii_case("*Active")) {
+            in_active = true;
+        }
+        if in_active && (code == "12" || code == "22") {
+            dropped += 1;
+            continue;
+        }
+        kept.extend_from_slice(pair);
+    }
+    assert_eq!(dropped, 2, "one *Active record, one centre");
+    std::fs::write(path, kept.join("\n") + "\n").unwrap();
+    let back = cadcraft_io::read(&std::fs::read(path).unwrap(), "host.dxf").unwrap();
+    assert!(back.header.saved_view().is_none());
+}
+
+const TOO_LARGE: &str = "The drawing is too large to fit in the view.";
+
+/// An xref that makes the drawing too large for a view (#3812): OPEN fitted the host alone, and
+/// the xref pass keeps that view and says why it didn't frame the drawing with the xref. Turned
+/// an eighth of a turn, the box of both lines loses its (1.3e308, 1.3e308) corner to the
+/// overflow. The pass used to fit the three corners left; their width times the canvas height
+/// overflowed, so the view was refused and stayed, but nothing said why.
+#[test]
+fn an_xref_too_large_for_the_view_keeps_the_view_and_says_so() {
+    use cadcraft_engine::doc::geom::Vec2;
+    use cadcraft_engine::doc::{VportConfig, VportTile};
+    hooks();
+    let dir = folder("too-large");
+    let mut far = Drawing::new_metric();
+    line(&mut far, "0", (1.2e308, 1.3e308), (1.3e308, 1.3e308));
+    save(&far, &dir.join("far.dxf"));
+    // The host: a 100-long line, the xref, and its view turned pi/4, with no saved view.
+    let turn = std::f64::consts::FRAC_PI_4;
+    let mut host = host_with(&[("far.dxf", false)]);
+    line(&mut host, "0", (0.0, 0.0), (100.0, 0.0));
+    host.vports.retain(|c| !c.is_active());
+    let tile = VportTile { min: Vec2::ZERO, max: Vec2::new(1.0, 1.0), center: Vec2::new(50.0, 0.0), height: 60.0, aspect: 1.5, twist: turn };
+    host.vports.insert(0, VportConfig { name: VportConfig::ACTIVE.into(), tiles: vec![tile] });
+    let path = dir.join("host.dxf");
+    save_without_view(&host, &path);
+
+    let mut s = Session::new();
+    s.viewport_px = (1500.0, 1000.0);
+    let r = s.execute("open", &json!({ "path": path.to_string_lossy() })).unwrap();
+    // The reply says so too, and a viewer does not fit the drawing again.
+    assert_eq!(r["view_refused"], true, "{r}");
+    assert_eq!((status(&s, "far"), objects(&s, "far")), (Some(XrefStatus::Loaded), 1));
+    // The host's line, framed in the turned view.
+    let v = s.state().unwrap().view();
+    assert!((v.twist - turn).abs() < 1e-9, "{v:?}");
+    assert!((v.center.x - 50.0).abs() < 1e-6 && v.center.y.abs() < 1e-6, "{v:?}");
+    assert!(v.height > 50.0 && v.height < 100.0, "{v:?}");
+    assert_eq!(s.log.iter().filter(|m| *m == TOO_LARGE).count(), 1, "{:?}", s.log);
+}
+
+/// A drawing with no saved view and an ordinary xref far larger than the host (#3833 review):
+/// OPEN fits the host, and the xref pass frames the host with the xref, saying nothing.
+#[test]
+fn a_large_xref_that_fits_frames_the_drawing_and_says_nothing() {
+    hooks();
+    let dir = folder("large-fits");
+    let mut site = Drawing::new_metric();
+    for i in 0..1000 {
+        let x = i as f64 * 1000.0;
+        line(&mut site, "0", (x, 0.0), (x + 500.0, 500_000.0));
+    }
+    save(&site, &dir.join("site.dxf"));
+    let mut host = host_with(&[("site.dxf", false)]);
+    line(&mut host, "0", (0.0, 0.0), (100.0, 0.0));
+    let path = dir.join("host.dxf");
+    save_without_view(&host, &path);
+
+    let mut s = Session::new();
+    s.viewport_px = (1500.0, 1000.0);
+    let r = s.execute("open", &json!({ "path": path.to_string_lossy() })).unwrap();
+    assert_eq!(r["view_refused"], false, "{r}");
+    assert_eq!((status(&s, "site"), objects(&s, "site")), (Some(XrefStatus::Loaded), 1000));
+    // The whole site in view: the view is at least as tall as the site and, at the canvas's
+    // 3:2, at least as wide, centred on it.
+    let v = s.state().unwrap().view();
+    assert!(v.height >= 500_000.0 && v.height * 1.5 >= 999_500.0, "{v:?}");
+    assert!((v.center.x - 499_750.0).abs() < 1.0 && (v.center.y - 250_000.0).abs() < 1.0, "{v:?}");
+    assert!(!s.log.iter().any(|m| m == TOO_LARGE), "{:?}", s.log);
 }
