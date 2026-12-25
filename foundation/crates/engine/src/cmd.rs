@@ -54,7 +54,7 @@ mod qselect;
 mod selecttools;
 mod settings;
 mod spline_opts;
-mod strike_part;
+pub mod strike_part;
 pub mod table;
 mod text_justify;
 mod textstyle_cli;
