@@ -1,15 +1,38 @@
 {
   "app": "CADStrike",
   "asset": "assets/branding/CADStrike.png",
-  "method": "Exact approved 512x512 PNG from user-provided Strike-Logos-GitHub-2026-10-25 handoff. No crop, translation, recoloring or padding changes.",
-  "handoff_file": "approved/CADStrike/CADStrike-logo.png",
-  "sha256": "be30c3ebefc7fadb8300a06a4a3e589b6e9a56f123b0d8313a59c5ac206e80f9",
+  "updated_utc": "2026-12-26",
+  "method": "Exact approved v2 Instant-Recognition PWDS Strike 512x512 transparent-corner PNG and 7-size Windows ICO handoff. No crop, translation, recoloring or padding changes.",
+  "sha256": "6540917d6c39b3cba69eb20fd6e8a97a7a7b5b0c36ccc74ede4c6c89b18f68b4",
+  "git_blob_sha": "eabb8a65318cab1a2279c4cda9c4ef027ba3b0dd",
   "dimensions": [
     512,
     512
   ],
   "mode": "RGBA",
-  "decoded_rgba_sha256": "56ce7966ffbe668dbaebf4a619860868e5acc8ac58a98c177b16e11057ebfb1d",
+  "decoded_rgba_sha256": "ca0e4c99da1ee89031da4bedba35c6e01c8434476483d92b4d07b00f7837f141",
+  "derivatives": {
+    "ico": {
+      "path": "assets/branding/CADStrike.ico",
+      "sha256": "ffb7551c6a1b271804e5d7c33d0a3a3af48ce24df4a3546d07010dc1974ae55d",
+      "git_blob_sha": "266dc5a3696d2558ee0d1ad97516b0e43a8d60f5",
+      "bytes": 195566,
+      "sizes": [
+        16,
+        24,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    "rgba_128": {
+      "path": "assets/branding/CADStrike-128.rgba",
+      "sha256": "e34820830756a0f08e9b541c46e91f39fdcc8366785c0eeb53f8cfa3a2c6ce86",
+      "bytes": 65536
+    }
+  },
   "previous_provenance": {
     "app": "CADStrike",
     "asset": "assets/branding/CADStrike.png",
