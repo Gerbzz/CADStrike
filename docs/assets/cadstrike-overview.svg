@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="154" viewBox="0 0 960 154" role="img" aria-labelledby="title desc">
+  <title id="title">Three core workflows in CADStrike</title>
+  <desc id="desc">Draft with object snaps and constraints, open and save DXF and DWG drawings, and plot paper-space layouts to PDF.</desc>
+  <defs>
+    <linearGradient id="base" x2="1" y2=".35">
+      <stop stop-color="#10181d"/>
+      <stop offset=".55" stop-color="#0e141e"/>
+      <stop offset="1" stop-color="#0d151d"/>
+    </linearGradient>
+    <radialGradient id="teal">
+      <stop stop-color="#14b8a6" stop-opacity=".34"/>
+      <stop offset="1" stop-color="#14b8a6" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="sky">
+      <stop stop-color="#38bdf8" stop-opacity=".26"/>
+      <stop offset="1" stop-color="#38bdf8" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="edge"><rect x="1" y="1" width="958" height="152" rx="22"/></clipPath>
+  </defs>
+  <g clip-path="url(#edge)">
+    <path fill="url(#base)" d="M0 0h960v154H0z"/>
+    <ellipse fill="url(#teal)" cx="153" cy="45" rx="183" ry="110"/>
+    <ellipse fill="url(#sky)" cx="487" cy="39" rx="180" ry="119"/>
+    <ellipse fill="url(#teal)" cx="800" cy="42" rx="165" ry="109"/>
+    <path fill="none" stroke="#fff" stroke-opacity=".17" d="M320 39v76m320-76v76"/>
+    <g fill="none" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round">
+      <!-- Pillar 1: Drafting set square + snap crosshair -->
+      <g stroke="#5eead4">
+        <path d="M132 76h54L132 28z"/>
+        <path d="M144 65h18l-18-16z" stroke-opacity=".72"/>
+        <circle cx="184" cy="34" r="5"/>
+        <path d="M184 24v4m0 12v4m-10-10h4m12 0h4" stroke-width="2.6"/>
+      </g>
+      <!-- Pillar 2: DXF & DWG drawing frame with dimension ticks -->
+      <g stroke="#7dd3fc">
+        <rect x="448" y="29" width="64" height="48" rx="9"/>
+        <path d="M458 43h44m-44-5v10m44-10v10" stroke-width="2.8"/>
+        <circle cx="471" cy="61" r="6.5" stroke-width="3"/>
+        <path d="M486 55h14v12h-14z" stroke-width="3"/>
+      </g>
+      <!-- Pillar 3: Paper-space layout sheet & scaled viewport -->
+      <g stroke="#5eead4">
+        <rect x="766" y="29" width="68" height="48" rx="8"/>
+        <rect x="775" y="37" width="38" height="32" rx="3" stroke-width="3"/>
+        <path d="M819 48h8m-8 9h8m-8 9h8" stroke-width="2.8"/>
+      </g>
+    </g>
+    <g text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="28" font-weight="600" fill="#f3fbfa">
+      <text x="160" y="122">Draft &amp; Snap</text>
+      <text x="480" y="122">DXF &amp; DWG</text>
+      <text x="800" y="122">Plot to PDF</text>
+    </g>
+  </g>
+  <rect x="1" y="1" width="958" height="152" rx="22" stroke="#314752" stroke-width="2" fill="none"/>
+</svg>
