@@ -1,6 +1,9 @@
 name: Release Windows
 
 on:
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
     inputs:
       require_signed:
@@ -32,9 +35,6 @@ jobs:
       CARGO_INCREMENTAL: '0'
       CARGO_PROFILE_RELEASE_DEBUG: '0'
       CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: '-C target-feature=+crt-static'
-      CADCRAFT_BUILD_CHANNEL: 'stable'
-      CADCRAFT_REQUIRE_WINRES: '1'
-      CADCRAFT_BUILD_SHA: ${{ github.sha }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -42,41 +42,66 @@ jobs:
           persist-credentials: false
 
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@1.99.1
         with:
           targets: x86_64-pc-windows-msvc
 
       - name: Restore Cargo cache
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: foundation -> foundation/target
           cache-on-failure: false
 
-      - name: Verify approved branding contract
+      - name: Set up Python for branding verification
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
 
-      - name: Check branding assets
+      - name: Check approved branding, icons, and LICENSE-BRAND compliance
         shell: pwsh
         run: |
           python -m pip install Pillow==12.3.0
-          python scripts/check_approved_branding.py
+          python -B scripts/check_approved_branding.py
+          python -B crates/look/icons/design/tools/lint_icons.py
+
+      - name: Verify workspace metadata and lightweight branding/UI tests
+        shell: pwsh
+        run: |
+          cargo metadata --no-deps --format-version 1 | Out-Null
+          cargo test --locked --package solidcraft-viewport --lib app_icon
+          cargo test --locked --package solidcraft-look
+          cargo test --locked --package solidcraft-theme
 
       - name: Build CADStrike release binary (Windows x64)
         shell: pwsh
         run: |
           cargo build --release --locked `
-            --manifest-path foundation/Cargo.toml `
-            --package cadstrike `
+            --package solidcraft `
             --bin cadstrike `
-            --target x86_64-pc-windows-msvc `
-            --target-dir foundation/target
+            --no-default-features `
+            --features raytrace-cpu,bundled-render-library,profile,mesh-convert,cadir,solidcore `
+            --target x86_64-pc-windows-msvc
+
+      - name: Verify Windows resources (reusing release build artifacts)
+        shell: pwsh
+        run: |
+          cargo test --release --locked `
+            --package solidcraft `
+            --test windows_resources `
+            --no-default-features `
+            --features raytrace-cpu,bundled-render-library,profile,mesh-convert,cadir,solidcore `
+            --target x86_64-pc-windows-msvc
+
+      - name: Run CADStrike live E2E smoke test
+        shell: pwsh
+        run: |
+          python -B tools/cadstrike_e2e_smoke.py `
+            --exe target/x86_64-pc-windows-msvc/release/cadstrike.exe `
+            --skip-docs-capture
 
       - name: Verify binary headers and Windows identity
         shell: pwsh
         run: |
-          $exe = Join-Path $PWD 'foundation/target/x86_64-pc-windows-msvc/release/cadstrike.exe'
+          $exe = Join-Path $PWD 'target/x86_64-pc-windows-msvc/release/cadstrike.exe'
           if (-not (Test-Path -LiteralPath $exe)) { throw "Missing release binary: $exe" }
 
           $bytes = [System.IO.File]::ReadAllBytes($exe)
@@ -90,7 +115,7 @@ jobs:
           if ($info.ProductName -ne 'CADStrike') { throw "Unexpected ProductName: $($info.ProductName)" }
           if ($info.OriginalFilename -ne 'cadstrike.exe') { throw "Unexpected OriginalFilename: $($info.OriginalFilename)" }
 
-          Write-Host "Verified PE x64 GUI subsystem, ProductName=$($info.ProductName), FileVersion=$($info.FileVersion)"
+          Write-Host "Verified PE x64 GUI subsystem, ProductName=$($info.ProductName), OriginalFilename=$($info.OriginalFilename), FileVersion=$($info.FileVersion)"
 
       - name: Stage portable release files
         shell: pwsh
@@ -98,7 +123,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $target = 'x86_64-pc-windows-msvc'
           $exeName = 'cadstrike.exe'
-          $exe = Join-Path $PWD "foundation/target/$target/release/$exeName"
+          $exe = Join-Path $PWD "target/$target/release/$exeName"
           $dist = Join-Path $PWD 'dist'
           $stage = Join-Path $PWD 'dist/stage'
           Remove-Item -Recurse -Force $dist -ErrorAction SilentlyContinue
@@ -107,18 +132,11 @@ jobs:
           # Copy executable and portable mode marker
           Copy-Item -LiteralPath $exe -Destination (Join-Path $stage $exeName)
           Set-Content -LiteralPath (Join-Path $stage 'portable.txt') -Encoding Ascii `
-            -Value 'CADStrike portable mode: settings and logs are stored in CADStrikeData beside the executable.'
+            -Value 'CADStrike portable mode: settings, preferences, and recovery data are stored in CADStrikeData beside the executable.'
 
-          # Copy docs and required license / attribution notices (including MPL-2.0 acadrust)
-          foreach ($doc in 'README.md', 'PROJECT.md') {
-            if (Test-Path -LiteralPath $doc) { Copy-Item -LiteralPath $doc -Destination $stage }
-          }
-          foreach ($f in 'LICENSE-MIT', 'LICENSE-APACHE', 'NOTICE', 'ATTRIBUTION.md', 'STRIKE-REDISTRIBUTION-NOTES.md') {
-            $p = Join-Path 'foundation' $f
-            if (Test-Path -LiteralPath $p) { Copy-Item -LiteralPath $p -Destination $stage }
-          }
-          if (Test-Path -LiteralPath 'foundation/licenses') {
-            Copy-Item -LiteralPath 'foundation/licenses' -Destination (Join-Path $stage 'licenses') -Recurse
+          # Copy docs and required upstream open-source license / attribution notices
+          foreach ($f in 'README.md', 'LICENSE-MIT', 'LICENSE-APACHE', 'NOTICE', 'ATTRIBUTION.md', 'THIRD-PARTY-LICENSES.txt', 'STRIKE-REDISTRIBUTION-NOTES.md') {
+            if (Test-Path -LiteralPath $f) { Copy-Item -LiteralPath $f -Destination $stage }
           }
           $brandingDir = Join-Path $stage 'branding'
           New-Item -ItemType Directory -Force -Path $brandingDir | Out-Null
@@ -178,9 +196,8 @@ jobs:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
-          allow-no-subscriptions: ${{ secrets.AZURE_SUBSCRIPTION_ID == '' }}
 
-      - name: Sign staged Windows binaries (OIDC)
+      - name: Sign Windows binaries via Azure Artifact Signing (OIDC)
         if: steps.sign_cfg.outputs.enabled == 'true' && steps.sign_cfg.outputs.use_oidc == 'true'
         uses: azure/artifact-signing-action@v2
         with:
@@ -194,7 +211,7 @@ jobs:
           timestamp-rfc3161: 'http://timestamp.acs.microsoft.com'
           timestamp-digest: 'SHA256'
 
-      - name: Sign staged Windows binaries (Service Principal)
+      - name: Sign Windows binaries via Azure Artifact Signing (Service Principal)
         if: steps.sign_cfg.outputs.enabled == 'true' && steps.sign_cfg.outputs.use_oidc != 'true'
         uses: azure/artifact-signing-action@v2
         with:
@@ -229,7 +246,7 @@ jobs:
             Write-Output "Verified Authenticode signature: $($f.Name) ($($sig.SignerCertificate.Subject))"
           }
 
-      - name: Package portable ZIP and build manifest
+      - name: Package portable ZIP, SHA-256 checksum, and build manifest
         shell: pwsh
         env:
           SIGNING_ENABLED: ${{ steps.sign_cfg.outputs.enabled }}
@@ -246,21 +263,27 @@ jobs:
           $zipPath = Join-Path $dist $zipName
           Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zipPath -CompressionLevel Optimal
 
-          # Read workspace version from foundation/Cargo.toml
+          # Read workspace version from root Cargo.toml
           $version = $null
           $inWorkspacePkg = $false
-          foreach ($line in Get-Content -LiteralPath 'foundation/Cargo.toml') {
+          foreach ($line in Get-Content -LiteralPath 'Cargo.toml') {
             if ($line -match '^\s*\[') { $inWorkspacePkg = ($line.Trim() -eq '[workspace.package]'); continue }
             if ($inWorkspacePkg -and $line -match '^\s*version\s*=\s*"([^"]+)"') { $version = $Matches[1]; break }
           }
-          if (-not $version) { throw 'Could not read [workspace.package] version from foundation/Cargo.toml' }
+          if (-not $version) { throw 'Could not read [workspace.package] version from Cargo.toml' }
 
           $binHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $stagedExe).Hash.ToLowerInvariant()
           $zipHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $zipPath).Hash.ToLowerInvariant()
+
+          # Write standard .sha256 sidecar alongside the ZIP
+          $shaPath = Join-Path $dist "$zipName.sha256"
+          Set-Content -LiteralPath $shaPath -Encoding Ascii -Value "$zipHash  $zipName"
+
           $manifest = [ordered]@{
             app_id = 'cadstrike'
             name = 'CADStrike'
             repo = 'Gerbzz/CADStrike'
+            upstream = 'tangency-labs/solidcraft'
             version = $version
             tag = if ($env:GITHUB_REF -like 'refs/tags/*') { $env:GITHUB_REF -replace '^refs/tags/', '' } else { $null }
             commit = $env:GITHUB_SHA
@@ -285,6 +308,7 @@ jobs:
           name: CADStrike-windows-x64
           path: |
             dist/CADStrike-windows-x64.zip
+            dist/CADStrike-windows-x64.zip.sha256
             dist/build-manifest.json
           if-no-files-found: error
           retention-days: 30
@@ -308,5 +332,6 @@ jobs:
         with:
           files: |
             dist/CADStrike-windows-x64.zip
+            dist/CADStrike-windows-x64.zip.sha256
             dist/build-manifest.json
           generate_release_notes: true

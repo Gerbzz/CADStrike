@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Iso Analysis</title>
+  <defs><clipPath id="isos"><circle cx="32" cy="32" r="21"/></clipPath></defs>
+  <g clip-path="url(#isos)">
+    <path d="M8 8 L56 8 L56 56 L8 56 Z" fill="#e2e8ef"/>
+    <path d="M10 26 Q32 18 54 26 M10 38 Q32 30 54 38" fill="none" stroke="#236ead" stroke-width="4.25" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+  <circle cx="32" cy="32" r="21" fill="none" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

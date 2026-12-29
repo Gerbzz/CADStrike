@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Drag None</title>
+  <path d="M16 13 L52 13 L52 48 L16 48 Z" fill="none" stroke="currentColor" stroke-width="4.0" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M33 31 L45 35 L37 43 Z" fill="currentColor"/>
+</svg>

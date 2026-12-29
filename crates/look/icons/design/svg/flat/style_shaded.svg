@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Style Shaded</title>
+  <path d="M12 16 L45 16 L45 52 L12 52 Z" fill="none" stroke="currentColor" stroke-width="4.0" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M12 52 L35 37 L45 16" fill="none" stroke="currentColor" stroke-width="4.0" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="35" cy="37" r="4" fill="currentColor"/>
+</svg>

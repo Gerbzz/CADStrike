@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Environment Map</title>
+  <defs><clipPath id="envc"><circle cx="32" cy="32" r="22"/></clipPath></defs>
+  <g clip-path="url(#envc)">
+    <path d="M8 8 L56 8 L56 34 L8 34 Z" fill="#b9ddf8"/>
+    <path d="M8 34 L56 34 L56 58 L8 58 Z" fill="#b8c3cf"/>
+    <path d="M10 38 L24 26 L36 38 L46 30 L56 40 L56 56 L10 56 Z" fill="#328bd3"/>
+    <circle cx="45" cy="19" r="5.5" fill="#ffffff"/>
+  </g>
+  <circle cx="32" cy="32" r="22" fill="none" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

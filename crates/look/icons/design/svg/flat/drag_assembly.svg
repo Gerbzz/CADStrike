@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Drag Assembly</title>
+  <path d="M15 13 L44 13 L44 46 L15 46 Z" fill="none" stroke="currentColor" stroke-width="4.0" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M24 25 L36 29 L28 37 Z" fill="currentColor"/>
+</svg>

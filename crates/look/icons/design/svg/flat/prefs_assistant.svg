@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Prefs Assistant</title>
+  <path d="M12 24 L52 24 M12 33 L52 33 M12 47 L52 47" fill="none" stroke="currentColor" stroke-width="4.0" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="40" cy="24" r="4" fill="currentColor"/>
+  <circle cx="27" cy="47" r="4" fill="currentColor"/>
+</svg>

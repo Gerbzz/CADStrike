@@ -6,493 +6,500 @@ window.STRIKE_SITE_DATA = {
     "logo": "assets/app-logo.png",
     "accent": "#14B8A6",
     "platformShort": "Windows x64",
-    "licenseLabel": "MIT / Apache-2.0 foundation"
+    "licenseLabel": "SolidCraft MIT OR Apache-2.0 engine"
   },
   "captures": [
     {
-      "id": "workflow-floorplan",
-      "title": "Architectural floor plan — apartment.dxf",
-      "description": "Hatched walls, TrueType MTEXT labels, a live Room Schedule table, multileaders, and architectural dimensions in model space.",
-      "still": "assets/cadstrike-workspace.png",
-      "alt": "CADStrike 2D drafting workspace displaying an apartment floor plan in apartment.dxf with hatched walls, room schedule table, architectural dimensions, Layers and Properties panels, and bottom command line"
+      "id": "workflow-modeling",
+      "title": "Parametric 3D modeling & 2D feature timeline",
+      "description": "Full feature-tree history across components with rollback markers, sketch-driven extrusions, fillets, chamfers, sheet metal, and weldments.",
+      "still": "assets/cadstrike-modeling.png",
+      "alt": "CADStrike 3D parametric modeling workspace showing a machined plate, cap, datum plane, feature browser, ribbon tabs, and a 2D multi-track feature history timeline"
     },
     {
-      "id": "cadcraft-io",
-      "title": "Mechanical part drawing — Bracket.dwg",
-      "description": "Two-view mounting bracket in native DWG with bolt-hole centerlines, ANSI31 hatched Section A-A, material callouts, and title block.",
-      "still": "assets/cadstrike-bracket.png",
-      "alt": "Mounting bracket engineering drawing in Bracket.dwg showing front view with bolt holes, centerlines, dimensions, ANSI31 hatched Section A-A, material notes, and title block"
+      "id": "solidcraft-assemblies",
+      "title": "Multi-component assemblies & kinematic joints",
+      "description": "Dedicated Assembly & Joints timeline track pairing rigid, revolute, and slider mates with live 3D component feedback.",
+      "still": "assets/cadstrike-assembly.png",
+      "alt": "CADStrike assembly workspace displaying rigid, revolute, and slider joints across components in the 2D Assembly and Joints timeline alongside the live 3D viewport"
     },
     {
-      "id": "workflow-layouts",
-      "title": "Paper-space sheet — A1 Plan layout",
-      "description": "White A1 printable layout sheet with scaled viewport, PAPER mode toggle, per-viewport layer controls, and direct PLOT to PDF.",
-      "still": "assets/cadstrike-layout.png",
-      "alt": "Paper-space A1 Plan layout sheet showing the apartment floor plan inside a white printable border with scaled viewport, Layers and Properties panels, and PAPER mode toggle"
+      "id": "solidcraft-surfacing",
+      "title": "Class-A NURBS surfacing & G1/G2 blends",
+      "description": "Construct smooth G1/G2 surface blends, boundary patches, and ruled sheets with zebra stripe and curvature analysis.",
+      "still": "assets/cadstrike-surface.png",
+      "alt": "CADStrike 3D viewport displaying two solid blocks bridged smoothly by a G1 tangent Class-A blend surface in dark theme"
+    },
+    {
+      "id": "workflow-enclosure",
+      "title": "Parametric electronics enclosure — real-time modeling",
+      "description": "Shelled enclosure with standoff bosses, IO port cutouts, wall thickness parameters, and exterior edge fillets authored end-to-end in pure Rust.",
+      "still": "assets/cadstrike-demo-still.png",
+      "alt": "CADStrike modeling a teal parametric electronics enclosure with shelled interior, mounting boss, side port cutouts, fillets, and feature history"
     }
   ],
   "modules": [
     {
-      "id": "cadcraft-engine",
-      "name": "cadcraft-engine",
-      "category": "Rust Crates",
+      "id": "solidcore-brep",
+      "name": "SolidCore B-Rep Kernel",
+      "category": "Core Engine",
       "color": "#14B8A6",
-      "meta": "Rust Crate · Command Line & Sessions",
-      "summary": "Prompts with clickable keywords, relative polar coordinates, AutoComplete, object snaps, and .scr scripts.",
-      "headline": "Classic CAD command-line speed built into a pure Rust session engine.",
-      "about": "Drives every menu item, palette button, and typed alias through a unified command dispatcher. Supports relative (@dx,dy), polar (@d<a), and absolute (#x,y) entry, direct distance input, transparent commands, undo/redo, and repeatable scripts.",
+      "meta": "Vendored Rust Kernel · Exact B-Rep Topology",
+      "summary": "Exact pure-Rust B-Rep solids, Booleans, variable fillets, shells, chamfers, and analytic/NURBS surfaces.",
+      "headline": "True boundary-representation solid modeling written from scratch in Rust.",
+      "about": "Powers every solid and surface operation without C++ OCC or proprietary CAD kernels. Supports exact Boolean union/subtract/intersect, constant and variable edge fillets, shelling, draft angles, lofting, sweeping, and strict topology certification.",
       "features": [
         {
-          "title": "Interactive prompts & AutoComplete",
-          "text": "Click inline [Keywords] or type aliases like L, C, TR, and Z with Enter/Space/right-click repeat."
+          "title": "Analytic & NURBS B-Rep",
+          "text": "Represents planes, cylinders, cones, spheres, tori, and freeform B-spline curves and surfaces exactly."
         },
         {
-          "title": "Snap & selection model",
-          "text": "Window and crossing picks, hot grips with Space cycling, and 11+ live object snaps."
+          "title": "Certified solid Booleans & fillets",
+          "text": "Runs watertight topology checks and manifold verification across complex feature chains."
         },
         {
-          "title": "Scriptable command dispatch",
-          "text": "Runs .scr-style command streams and JSON command payloads identically in desktop or headless runs."
+          "title": "Zero C++ kernel runtime",
+          "text": "Compiles cleanly into a single statically linked Windows x64 MSVC binary."
         }
       ],
       "specs": {
-        "Workspace": "foundation/crates/engine",
+        "Workspace": "solidcore/",
         "Language": "Rust (edition 2024)",
-        "License": "MIT OR Apache-2.0",
-        "Bridge": "cadstrike-project import"
-      },
-      "preview": "assets/cadstrike-workspace.png",
-      "plateCaption": "Model-space drafting with command line",
-      "useRealLogo": false
-    },
-    {
-      "id": "cadcraft-geom",
-      "name": "cadcraft-geom",
-      "category": "Rust Crates",
-      "color": "#2DD4BF",
-      "meta": "Rust Crate · f64 Geometry Kernel",
-      "summary": "Double-precision 2D vectors, arcs, ellipses, splines, curve offsets, intersections, and snap math.",
-      "headline": "Deterministic f64 computational geometry without floating-point drift.",
-      "about": "Provides exact double-precision primitives for lines, bulged polylines, circular and elliptical arcs, NURBS splines, offset curves, trim/extend intersections, and deferred tangent/perpendicular object snap solvers.",
-      "features": [
-        {
-          "title": "Double-precision f64 math",
-          "text": "Keeps large architectural coordinates and fine mechanical tolerances accurate in the same drawing."
-        },
-        {
-          "title": "Intersections & offsets",
-          "text": "Powers TRIM, EXTEND, FILLET, CHAMFER, OFFSET, and closed pick-point hatch boundary tracing."
-        },
-        {
-          "title": "Deferred snap resolution",
-          "text": "Computes tangent-to-two-circles and perpendicular constructions cleanly from the first picked point."
-        }
-      ],
-      "specs": {
-        "Workspace": "foundation/crates/geom",
-        "Precision": "IEEE-754 f64",
-        "Safety": "#![forbid(unsafe_code)]",
+        "Kernel": "SolidCore B-Rep",
         "License": "MIT OR Apache-2.0"
       },
-      "preview": "assets/cadstrike-bracket.png",
-      "plateCaption": "Precision mechanical geometry",
+      "preview": "assets/cadstrike-plate.png",
+      "plateCaption": "Parametric machined plate built on SolidCore B-Rep",
       "useRealLogo": true
     },
     {
-      "id": "cadcraft-constraints",
-      "name": "cadcraft-constraints",
-      "category": "Rust Crates",
-      "color": "#0EA5E9",
-      "meta": "Rust Crate · Parametric Solver",
-      "summary": "Geometric and dimensional constraints solved live by a custom damped Gauss-Newton solver with expressions.",
-      "headline": "Keep sketches locked to engineering intent after every edit.",
-      "about": "Evaluates geometric constraints (coincident, parallel, perpendicular, tangent, concentric, equal, symmetric) alongside dimensional constraints and named expression parameters, re-solving automatically with conflict detection.",
+      "id": "solidcraft-sketch",
+      "name": "2D & 3D Parametric Sketcher",
+      "category": "Core Engine",
+      "color": "#2DD4BF",
+      "meta": "Rust Crate · Geometric & Dimensional Solver",
+      "summary": "Fully constrained 2D and 3D sketches with geometric relations, expressions, construction geometry, and DOF feedback.",
+      "headline": "Lock every profile to engineering intent with live constraint solving.",
+      "about": "Combines lines, arcs, circles, rectangles, slots, polygons, splines, and projected edges with coincident, tangent, concentric, parallel, perpendicular, symmetric, and formula-driven dimensional constraints.",
       "features": [
         {
-          "title": "Damped Gauss-Newton solver",
-          "text": "Converges smoothly on coupled constraint graphs without external native C++ solver dependencies."
+          "title": "Live constraint & DOF solver",
+          "text": "Highlights under-constrained, fully constrained, and conflicting sketch profiles in real time."
         },
         {
-          "title": "PARAMETERS & expressions",
-          "text": "Bind distances, radii, and angles to formulas so dependent dimensions update together."
+          "title": "Named parameters & config tables",
+          "text": "Drive dimensions from formulas and configuration tables so part families regenerate cleanly."
         },
         {
-          "title": "AUTOCONSTRAIN & diagnostics",
-          "text": "Infers common constraints automatically and flags over-constrained conflicts clearly."
+          "title": "3D sketch splines & projection",
+          "text": "Reference existing model edges and author 3D guide curves for sweeps and boundary patches."
         }
       ],
       "specs": {
-        "Workspace": "foundation/crates/constraints",
-        "Algorithm": "Damped Gauss-Newton",
-        "Inputs": "Geometric + Dimensional",
+        "Workspace": "crates/sketch",
+        "Solver": "Geometric + Dimensional",
+        "Expressions": "Named Parameters + Config Tables",
         "License": "MIT OR Apache-2.0"
       },
-      "preview": "assets/cadstrike-bracket.png",
-      "plateCaption": "Constrained mechanical part dimensions",
+      "preview": "assets/cadstrike-modeling.png",
+      "plateCaption": "Sketch-driven parametric solid workflow",
       "useRealLogo": false
     },
     {
-      "id": "cadcraft-io",
-      "name": "cadcraft-io",
-      "category": "Rust Crates",
-      "color": "#38BDF8",
-      "meta": "Rust Crate · DXF, DWG, SVG & PDF I/O",
-      "summary": "Native DXF (R12–2018), DWG (via acadrust), SVG/PDF import, and vector PDF, SVG, and PNG export.",
-      "headline": "Open and save industry-standard CAD files with version control.",
-      "about": "Reads ASCII and binary DXF (R12 through 2018) natively via craft-dxf and opens/writes DWG files (2000–2018 save; R13–2018 read) via the open-source acadrust library. Also imports SVG/PDF geometry and exports vector PDF, SVG, and raster PNG.",
-      "features": [
-        {
-          "title": "DXF R12–2018 & DWG support",
-          "text": "Preserves dimension styles, associativity, tables, layouts, and constraints across saves."
-        },
-        {
-          "title": "Configurable save version",
-          "text": "Defaults new files to 2018 (AC1032) while keeping existing file versions on QSAVE."
-        },
-        {
-          "title": "Vector PDF, SVG & PNG export",
-          "text": "Exports clean plotted sheets via craft-pdf (krilla) or windowed raster snapshots."
-        }
-      ],
-      "specs": {
-        "Workspace": "foundation/crates/io",
-        "Formats": "DXF, DWG, SVG, PDF, PNG",
-        "DWG Engine": "acadrust (MPL-2.0)",
-        "Default Save": "AC1032 (2018)"
-      },
-      "preview": "assets/cadstrike-bracket.png",
-      "plateCaption": "Native DWG drawing interoperability",
-      "useRealLogo": false
-    },
-    {
-      "id": "cadcraft-render",
-      "name": "cadcraft-render",
-      "category": "Rust Crates",
-      "color": "#0D9488",
-      "meta": "Rust Crate · Display Lists & Rasteriser",
-      "summary": "Builds vector display lists for linetypes, hatches, blocks, and text, plus deterministic tiny-skia PNG rendering.",
-      "headline": "Crisp lineweights, patterns, and annotation at any zoom level.",
-      "about": "Translates the drawing database into tessellated display lists handling dashed linetypes, ANSI/custom hatch fills, nested block transforms, associative dimensions, and a fast SIMD CPU rasterizer for headless exports and print previews.",
-      "features": [
-        {
-          "title": "Linetypes, hatches & blocks",
-          "text": "Renders hidden lines, centerlines, ANSI31 sections, solid/gradient fills, and nested attributes."
-        },
-        {
-          "title": "SIMD CPU rasterizer",
-          "text": "Powered by tiny-skia and lyon_tessellation for reliable headless PNG export."
-        },
-        {
-          "title": "ByLayer & true color",
-          "text": "Supports AutoCAD Color Index palettes, 24-bit RGB true color, transparency, and lineweights."
-        }
-      ],
-      "specs": {
-        "Workspace": "foundation/crates/render",
-        "Rasterizer": "tiny-skia (SIMD)",
-        "Tessellation": "lyon_tessellation",
-        "Color": "ACI + 24-bit RGB"
-      },
-      "preview": "assets/cadstrike-workspace.png",
-      "plateCaption": "High-clarity vector display lists",
-      "useRealLogo": true
-    },
-    {
-      "id": "cadstrike-project",
-      "name": "cadstrike-project",
-      "category": "Rust Crates",
-      "color": "#14B8A6",
-      "meta": "Rust Crate · Legacy .cadstrike v1 Importer",
-      "summary": "Validates .cadstrike v1 bracket and disk projects and imports them into separate unsaved metric 2D drawings.",
-      "headline": "Carry forward existing CADStrike v1 sketches safely without mutating source files.",
-      "about": "Provides a strict, size-bounded parser for first-party .cadstrike v1 JSON sketches and exposes the strikeimportsketch command behind File -> Import CADStrike sketch. Maps legacy feature IDs cleanly to drawing handles while leaving original files untouched.",
-      "features": [
-        {
-          "title": "Dedicated .cadstrike picker",
-          "text": "Separated from the ordinary DXF/DWG picker with strict byte-size and schema validation."
-        },
-        {
-          "title": "Non-destructive import",
-          "text": "Creates a new unsaved metric 2D drawing so Close/Quit always prompts before discarding."
-        },
-        {
-          "title": "Stable source-ID mapping",
-          "text": "Preserves traceable mapping from legacy bracket/disk feature IDs to CADCraft entity handles."
-        }
-      ],
-      "specs": {
-        "Workspace": "foundation/crates/cadstrike-project",
-        "Command": "strikeimportsketch",
-        "Menu": "File -> Import CADStrike sketch",
-        "Source Safety": "Read-only on .cadstrike"
-      },
-      "preview": "assets/cadstrike-bracket.png",
-      "plateCaption": "Legacy .cadstrike sketch bridge",
-      "useRealLogo": true
-    },
-    {
-      "id": "workflow-floorplan",
-      "name": "2D Drafting & Snaps",
-      "category": "Drafting Workflows",
-      "color": "#14B8A6",
-      "meta": "Workflow · Draw, Modify & Precision Snaps",
-      "summary": "Full 2D drafting toolset (LINE, PLINE, CIRCLE, ARC, SPLINE, OFFSET, TRIM, FILLET, ARRAY) with 11+ object snaps.",
-      "headline": "Decades of drafting muscle memory in a responsive native viewport.",
-      "about": "Covers day-to-day architectural and mechanical drafting: adaptive grid, pan/zoom, ortho, polar tracking, crosshair pickbox, grips that cycle Stretch/Move/Rotate/Scale/Mirror on Space, and cleanup tools like OVERKILL and JOIN.",
-      "features": [
-        {
-          "title": "Complete Draw & Modify palettes",
-          "text": "LINE, PLINE, CIRCLE, ARC, RECTANG, POLYGON, ELLIPSE, SPLINE, TRIM, EXTEND, OFFSET, MIRROR, and ARRAY."
-        },
-        {
-          "title": "11+ precision object snaps",
-          "text": "Endpoint, midpoint, center, geometric center, node, quadrant, intersection, perpendicular, tangent, nearest."
-        },
-        {
-          "title": "Hot grips & WCS ViewCube",
-          "text": "Edit vertices directly on canvas and orient views with the top-right ViewCube and UCS icon."
-        }
-      ],
-      "specs": {
-        "Sample": "apartment.dxf",
-        "Coordinate Entry": "@dx,dy · @d<a · #x,y",
-        "Selection": "Window, Crossing & Grips",
-        "Repeat": "Enter / Space / Right-click"
-      },
-      "preview": "assets/cadstrike-workspace.png",
-      "plateCaption": "Architectural floor plan in model space",
-      "useRealLogo": false
-    },
-    {
-      "id": "workflow-annotation",
-      "name": "Dimensions, Tables & MTEXT",
-      "category": "Drafting Workflows",
-      "color": "#2DD4BF",
-      "meta": "Workflow · Associative Annotation & Text",
-      "summary": "Associative DIM* commands, multileaders, TABLE schedules, OpenType/BiDi MTEXT shaping, and stroke drafting font.",
-      "headline": "Technical callouts that stay linked to your geometry.",
-      "about": "Annotate drawings with full DIMSTYLE variables, architectural ticks or mechanical arrowheads, multileaders, and structured schedules like Room Schedules. Uses system TrueType/OpenType fonts via skrifa + harfrust alongside a built-in single-stroke drafting font.",
-      "features": [
-        {
-          "title": "Associative dimensions",
-          "text": "Linear, aligned, angular, radius, and diameter dimensions update automatically when entities move."
-        },
-        {
-          "title": "Tables & multileaders",
-          "text": "Build aligned area schedules and callout notes directly on the drawing sheet."
-        },
-        {
-          "title": "Unicode BiDi & OpenType text",
-          "text": "Shapes international scripts (including RTL and CJK fallback) cleanly in TEXT and MTEXT."
-        }
-      ],
-      "specs": {
-        "Crate": "cadcraft-fonts",
-        "Shaping": "skrifa + harfrust + BiDi",
-        "Annotation": "DIM*, MLEADER, TABLE",
-        "Fonts": "System TTF/OTF/TTC + Stroke"
-      },
-      "preview": "assets/cadstrike-workspace.png",
-      "plateCaption": "Room schedule table, leaders, and dimensions",
-      "useRealLogo": false
-    },
-    {
-      "id": "workflow-hatches",
-      "name": "Hatches, Blocks & Layers",
-      "category": "Drafting Workflows",
+      "id": "solidcraft-sheet-metal",
+      "name": "Sheet Metal & Flat Patterns",
+      "category": "Core Engine",
       "color": "#0EA5E9",
-      "meta": "Workflow · Drawing Organization",
-      "summary": "Pick-point island hatching (ANSI31, solid, gradient), nested blocks with attributes, and Layer Properties Manager.",
-      "headline": "Organize complex assemblies and floor plans with clean layer discipline.",
-      "about": "Fill enclosed regions with pick-point island detection using built-in patterns, solid fills, or gradients. Reuse geometry via BLOCK/INSERT with editable attributes and manage visibility, freeze, lock, plot flags, and ByLayer overrides in the right inspector.",
+      "meta": "Rust Crate · Flanges, Bends & Unfolding",
+      "summary": "Base flanges, edge bends, hems, miters, relief cuts, sheet-metal rules, and K-factor flat pattern unfolding.",
+      "headline": "Design bend-ready sheet metal enclosures and export laser-cut flat patterns.",
+      "about": "Tracks material thickness, bend radius, and K-factor bend allowance tables directly on sheet-metal bodies. Fold, unfold, refold, add gussets or corner reliefs, and export flat patterns to DXF.",
       "features": [
         {
-          "title": "Pick-point island hatching",
-          "text": "Automatically detects interior cutouts for walls and ANSI31 mechanical section views."
+          "title": "Rule-driven bend tables",
+          "text": "Apply consistent gauge thickness, K-factor, and corner relief standards across an enclosure."
         },
         {
-          "title": "Blocks & attributes",
-          "text": "Instantiate doors, fasteners, and title blocks once and update definitions globally."
+          "title": "Flanges, hems & jogs",
+          "text": "Author edge flanges, contour flanges, miter flanges, and folded hems parametrically."
         },
         {
-          "title": "Layer & Properties panels",
-          "text": "Isolate, freeze, lock, match, or restore previous layer states alongside per-object overrides."
+          "title": "One-click flat pattern DXF",
+          "text": "Generate unfolded bend-line layouts ready for CNC laser or waterjet fabrication."
         }
       ],
       "specs": {
-        "Hatching": "ANSI31, Solid, Gradients",
-        "Blocks": "BLOCK / INSERT + Attributes",
-        "Layers": "On/Off, Freeze, Lock, Plot",
-        "Inspector": "Right-docked Properties"
+        "Workspace": "crates/feature-sheet-metal",
+        "Bend Math": "K-Factor / Bend Allowance",
+        "Output": "Flat Pattern DXF + STEP",
+        "License": "MIT OR Apache-2.0"
       },
-      "preview": "assets/cadstrike-bracket.png",
-      "plateCaption": "ANSI31 section hatch and layer properties",
+      "preview": "assets/cadstrike-demo-still.png",
+      "plateCaption": "Parametric enclosure fabrication workflow",
       "useRealLogo": false
     },
     {
-      "id": "workflow-layouts",
-      "name": "Paper-Space Layouts & PLOT",
-      "category": "Drafting Workflows",
+      "id": "solidcraft-assemblies",
+      "name": "Assemblies & Motion Joints",
+      "category": "Core Engine",
       "color": "#38BDF8",
-      "meta": "Workflow · Print Sheets & PDF Plotting",
-      "summary": "Compose A1 or custom paper-space layouts with scaled viewports, per-viewport layer freeze, and direct EXPORTPDF.",
-      "headline": "Frame model space on printable sheets and plot crisp vector PDFs.",
-      "about": "Switch seamlessly between Model and Layout tabs at the bottom bar. Create multiple scaled viewports, lock viewport scales, double-click into MSPACE through a viewport to adjust geometry, and output production sheets via PLOT or EXPORTPDF.",
+      "meta": "Rust Crate · Kinematic Joints & Linked Parts",
+      "summary": "Hierarchical multi-component assemblies with rigid, revolute, slider, cylindrical, and ball joints plus motion studies.",
+      "headline": "Assemble linked parts and verify clearances and motion interactively.",
+      "about": "Compose multi-component designs with internal or externally linked `.sc` and STEP components. Add kinematic joints with limits, drive mechanisms with motion studies and associative traces, and run interference checks.",
       "features": [
         {
-          "title": "Scaled viewports & MSPACE",
-          "text": "Frame overall plans and detail callouts at independent scales on the same sheet."
+          "title": "Dedicated Assembly timeline",
+          "text": "Inspect component modeling steps and Assembly & Joints tracks side by side in the 2D History dock."
         },
         {
-          "title": "Per-viewport layer freeze",
-          "text": "Hide construction or annotation layers on specific sheets without changing model space."
+          "title": "Rigid, revolute & slider joints",
+          "text": "Constrain degrees of freedom directly on face, edge, and hole origins with live animation."
         },
         {
-          "title": "Vector PDF & system printers",
-          "text": "Plot directly to vector PDF via craft-pdf or enumerate system printers via craft-print."
+          "title": "Interference & clearance checks",
+          "text": "Detect overlapping B-Rep volumes across assembly components before manufacturing."
         }
       ],
       "specs": {
-        "Layout Modes": "MODEL / PAPER tabs",
-        "Commands": "MVIEW, MSPACE, PSPACE, PLOT",
-        "Vector Output": "PDF (krilla), SVG",
-        "Raster Output": "PNG (windowed or full)"
+        "Workspace": "crates/dynamics + crates/engine",
+        "Joints": "Rigid, Revolute, Slider, Cylindrical, Ball",
+        "Links": "Linked .sc & STEP components",
+        "License": "MIT OR Apache-2.0"
       },
-      "preview": "assets/cadstrike-layout.png",
-      "plateCaption": "A1 Plan paper-space layout viewport",
-      "useRealLogo": false
-    },
-    {
-      "id": "workflow-legacy-cli",
-      "name": "Legacy Bracket & STL CLI",
-      "category": "Drafting Workflows",
-      "color": "#0D9488",
-      "meta": "Root Workspace · Retained v1 Part Utility",
-      "summary": "Retains the original first-party .cadstrike bracket/disk editor and binary STL reference export CLI at repo root.",
-      "headline": "Continuity for every existing .cadstrike v1 project and STL pipeline.",
-      "about": "Kept intentionally separate in the root Cargo.toml so existing .cadstrike v1 bracket and disk projects continue to open, edit, inspect, and export millimetre binary STL meshes alongside the newer CADCraft foundation desktop.",
-      "features": [
-        {
-          "title": "Scriptable root CLI",
-          "text": "Create bracket/disk files with new-bracket, inspect with info, and export meshes via export-stl."
-        },
-        {
-          "title": "Zero forced conversion",
-          "text": "Legacy .cadstrike projects stay editable in cadstrike-ui or import cleanly into the 2D foundation."
-        },
-        {
-          "title": "Clean workspace isolation",
-          "text": "Separate Cargo.toml and target directories keep foundation and legacy builds unambiguous."
-        }
-      ],
-      "specs": {
-        "Manifest": "Cargo.toml (root)",
-        "Binaries": "cadstrike (CLI), cadstrike-ui",
-        "Export": "Binary STL (mm convention)",
-        "Persistence": ".cadstrike JSON v1"
-      },
-      "preview": "assets/cadstrike-bracket.png",
-      "plateCaption": "Coexistence with legacy .cadstrike v1 workflow",
+      "preview": "assets/cadstrike-assembly.png",
+      "plateCaption": "Assembly & Joints multi-track timeline",
       "useRealLogo": true
     },
     {
-      "id": "cadcraft-ui-egui",
-      "name": "egui & wgpu Desktop Shell",
+      "id": "solidcraft-drawings",
+      "name": "2D Technical Drawings",
+      "category": "Core Engine",
+      "color": "#0D9488",
+      "meta": "Rust Crate · Orthographic Views & GD&T",
+      "summary": "Associative 2D drawing sheets with orthographic, section, detail, and broken views, dimensions, GD&T, and BOM tables.",
+      "headline": "Turn 3D parametric models into production-ready 2D engineering prints.",
+      "about": "Projects exact hidden-line and silhouette curves from 3D B-Rep models onto ANSI/ISO drawing templates. Add linear, chain, ordinate, radial, chamfer, and hole callouts, GD&T feature control frames, balloons, and parts lists.",
+      "features": [
+        {
+          "title": "Associative view projections",
+          "text": "Base, projected, section, detail, and broken views update automatically when the 3D model changes."
+        },
+        {
+          "title": "GD&T, balloons & BOM tables",
+          "text": "Attach geometric tolerances, surface finish symbols, auto-balloons, and revision blocks."
+        },
+        {
+          "title": "Vector PDF & DXF sheet export",
+          "text": "Print clean vector drawing sheets for fabrication shops without third-party plot drivers."
+        }
+      ],
+      "specs": {
+        "Workspace": "crates/feature-drawing",
+        "Views": "Ortho, Section, Detail, Broken",
+        "Export": "Vector PDF, DXF, SVG",
+        "License": "MIT OR Apache-2.0"
+      },
+      "preview": "assets/cadstrike-plate.png",
+      "plateCaption": "Associative 3D-to-2D mechanical detailing",
+      "useRealLogo": false
+    },
+    {
+      "id": "solidcraft-surfacing",
+      "name": "Class-A Surfacing & Forms",
+      "category": "Core Engine",
+      "color": "#14B8A6",
+      "meta": "Rust Crate · NURBS & Subdivision Surfaces",
+      "summary": "G1/G2 blend surfaces, boundary patches, ruled/offset/trim/stitch operations, T-spline forms, and curvature inspection.",
+      "headline": "Shape smooth aerodynamic and industrial surfaces with curvature continuity.",
+      "about": "Bridge faces with G1/G2 blends, author crowned patches and boundary NURBS surfaces, knit trimmed sheets into watertight solids, and validate surface quality with zebra stripes and curvature combs.",
+      "features": [
+        {
+          "title": "G1/G2 surface blends & patches",
+          "text": "Control tangent weight and crown curvature cleanly across multi-edge surface boundaries."
+        },
+        {
+          "title": "Trim, untrim, stitch & thicken",
+          "text": "Move seamlessly between open surface sheets and closed manifold solid bodies."
+        },
+        {
+          "title": "Zebra & curvature diagnostics",
+          "text": "Inspect reflection continuity and isoparametric flow directly in the wgpu viewport."
+        }
+      ],
+      "specs": {
+        "Workspace": "crates/feature-forms + solidcore",
+        "Continuity": "G0, G1, G2 blends",
+        "Analysis": "Zebra, Curvature Comb, Draft",
+        "License": "MIT OR Apache-2.0"
+      },
+      "preview": "assets/cadstrike-surface.png",
+      "plateCaption": "Class-A G1 blend surface in dark viewport",
+      "useRealLogo": false
+    },
+    {
+      "id": "solidcraft-io",
+      "name": "STEP, IGES, DXF, STL & glTF I/O",
+      "category": "CAD Workflows",
+      "color": "#2DD4BF",
+      "meta": "Rust Crate · Native CAD & Mesh Exchange",
+      "summary": "Native STEP (AP214/AP242), IGES, DXF, KiCad PCB, STL, 3MF, OBJ, and glTF/GLB import and export.",
+      "headline": "Move exact solids and meshes freely across every engineering tool.",
+      "about": "Reads and writes exact B-Rep STEP assemblies with colors and hierarchy, imports IGES/FreeCAD/Rhino/OpenUSD via cadmpeg, reads KiCad `.kicad_pcb` boards for ECAD-MCAD enclosure design, and exports watertight STL/3MF/OBJ/glTF meshes.",
+      "features": [
+        {
+          "title": "Exact STEP AP214/AP242 & IGES",
+          "text": "Exchange assemblies, part names, and face appearances with SolidWorks, NX, Creo, and FreeCAD."
+        },
+        {
+          "title": "ECAD KiCad & 2D DXF import",
+          "text": "Import `.kicad_pcb` boards and DXF profiles directly into 3D parametric enclosure assemblies."
+        },
+        {
+          "title": "3D print & visualization export",
+          "text": "Export calibrated STL, 3MF, OBJ, and PBR glTF/GLB files with configurable chord tolerances."
+        }
+      ],
+      "specs": {
+        "Workspace": "crates/io + solidcore-step",
+        "Exact B-Rep": "STEP, IGES, .sc",
+        "2D & ECAD": "DXF, SVG, PDF, KiCad PCB",
+        "Mesh": "STL, 3MF, OBJ, glTF/GLB"
+      },
+      "preview": "assets/cadstrike-plate.png",
+      "plateCaption": "Exact STEP/IGES and calibrated mesh exchange",
+      "useRealLogo": false
+    },
+    {
+      "id": "solidcraft-render",
+      "name": "Ray-Traced Studio & Materials",
+      "category": "CAD Workflows",
+      "color": "#0EA5E9",
+      "meta": "Rust Crate · Bundled PBR Library & CPU Raytracer",
+      "summary": "Integrated Render workspace with bundled physical materials, HDRI environments, studio lighting, and CPU ray tracing.",
+      "headline": "Produce clean technical visuals straight from your live parametric model.",
+      "about": "Applies calibrated PBR appearances (anodized aluminum, machined steel, matte polymer, glass) from the bundled render library and renders crisp studio stills without leaving CADStrike.",
+      "features": [
+        {
+          "title": "Bundled material & lighting library",
+          "text": "Ships offline-ready starter materials, HDR studio environments, and scene presets."
+        },
+        {
+          "title": "CPU raytrace & wgpu viewport",
+          "text": "Compiled with raytrace-cpu and bundled-render-library for reliable offline rendering."
+        },
+        {
+          "title": "Linear EXR & PNG output",
+          "text": "Export crisp product renders and turntable views directly from active configurations."
+        }
+      ],
+      "specs": {
+        "Workspace": "crates/render + crates/gpu",
+        "Features": "raytrace-cpu, bundled-render-library",
+        "Materials": "Bundled PBR Starter Catalog",
+        "License": "MIT OR Apache-2.0"
+      },
+      "preview": "assets/cadstrike-surface.png",
+      "plateCaption": "Shaded studio viewport and surface rendering",
+      "useRealLogo": false
+    },
+    {
+      "id": "workflow-modeling",
+      "name": "2D Multi-Track History Timeline",
+      "category": "CAD Workflows",
+      "color": "#14B8A6",
+      "meta": "Workflow · Feature Rollback & Component Tracks",
+      "summary": "Visual 2D timeline organizing modeling features, grouped operations, rollback markers, and cascading suppression.",
+      "headline": "See how every part and feature builds across time at a glance.",
+      "about": "Upgrade past linear 1D strips with a collapsible 2D component timeline. Group related operations, drag the rollback bar to any historical state, suppress features cleanly, or pop the timeline out to a second monitor.",
+      "features": [
+        {
+          "title": "Per-component feature swimlanes",
+          "text": "Trace sketches, extrusions, holes, fillets, and patterns across multi-part assemblies cleanly."
+        },
+        {
+          "title": "Instant rollback & feature groups",
+          "text": "Roll back history, fold related steps into named groups, and inspect dependencies visually."
+        },
+        {
+          "title": "Dock, float, or pop out",
+          "text": "Switch between compact 1D history and full 2D multi-track views in one click."
+        }
+      ],
+      "specs": {
+        "Workspace": "crates/ui-egui (timeline_2d)",
+        "Modes": "1D History & 2D Multi-Track",
+        "Actions": "Rollback, Group, Suppress",
+        "Placement": "Docked, Floating, Pop-out"
+      },
+      "preview": "assets/cadstrike-modeling.png",
+      "plateCaption": "Multi-track 2D feature history timeline",
+      "useRealLogo": false
+    },
+    {
+      "id": "workflow-assemblies",
+      "name": "Structural Frames & Weldments",
+      "category": "CAD Workflows",
+      "color": "#38BDF8",
+      "meta": "Workflow · Steel Profiles, Miters & Welds",
+      "summary": "Parametric structural frame profiles (RSC, PFC, RSA, SHS, RHS, CHS), end copes, miters, cut lists, and weld beads.",
+      "headline": "Build welded frames and structural assemblies with standard steel sections.",
+      "about": "Sweep standard structural profiles along 3D skeleton sketches, trim/cope member intersections automatically, place fillet and groove weld symbols, and extract accurate member cut lists.",
+      "features": [
+        {
+          "title": "Standard structural profiles",
+          "text": "Includes built-in parametric tables for channel, angle, square, rectangular, and circular tubes."
+        },
+        {
+          "title": "Automated trims & tube coping",
+          "text": "Computes exact mitered and coped joints between intersecting frame members."
+        },
+        {
+          "title": "3D weld beads & weld symbols",
+          "text": "Annotate and model fillet, butt, groove, and stitch welds across welded assemblies."
+        }
+      ],
+      "specs": {
+        "Workspace": "crates/feature-frames + feature-weld",
+        "Profiles": "RSC, PFC, RSA, SHS, RHS, CHS",
+        "Operations": "Miter, Cope, Weld Beads",
+        "License": "MIT OR Apache-2.0"
+      },
+      "preview": "assets/cadstrike-assembly.png",
+      "plateCaption": "Component jointing and weldment workflows",
+      "useRealLogo": false
+    },
+    {
+      "id": "workflow-enclosure",
+      "name": "Parametric Enclosure & Plastic Tools",
+      "category": "CAD Workflows",
+      "color": "#0D9488",
+      "meta": "Workflow · Shell, Ribs, Bosses & Lip/Groove",
+      "summary": "Dedicated plastic and enclosure features: uniform shelling, ribs, web gussets, mounting bosses, snap fits, and port cutouts.",
+      "headline": "Go from PCB footprint to 3D-printable or mold-ready housing in minutes.",
+      "about": "Model real-world enclosures with uniform wall thickness, mounting standoffs, draft angles, clearance cutouts, and edge fillets—then verify section cuts and export watertight 3MF or STEP files.",
+      "features": [
+        {
+          "title": "Shelling, ribs & mounting bosses",
+          "text": "Construct structurally complete walls, ribs, and fastener standoffs parametrically."
+        },
+        {
+          "title": "Live section analysis",
+          "text": "Slice through multi-part enclosures to inspect internal clearances and wall thickness."
+        },
+        {
+          "title": "Mesh-to-B-Rep & 3MF export",
+          "text": "Includes mesh-convert support and direct slicer-ready STL/3MF export."
+        }
+      ],
+      "specs": {
+        "Workspace": "crates/feature-plastic + mesh-convert",
+        "Features": "Shell, Rib, Boss, Draft, Fillet",
+        "Inspection": "Section Cut, Interference, Mass",
+        "Export": "STEP, 3MF, STL"
+      },
+      "preview": "assets/cadstrike-demo-still.png",
+      "plateCaption": "Parametric shelled electronics enclosure",
+      "useRealLogo": false
+    },
+    {
+      "id": "cadstrike-ui-egui",
+      "name": "Native egui & wgpu Shell",
       "category": "Architecture & Tools",
       "color": "#14B8A6",
-      "meta": "Rust Crate · Hardware-Accelerated Native UI",
-      "summary": "Pure Rust eframe/egui/wgpu frontend with zero Electron overhead, dark drafting chrome, and live localization.",
-      "headline": "Instant startup and smooth 60+ FPS drafting with zero browser runtime.",
-      "about": "Combines eframe, egui, and wgpu into a compact native binary with collapsible Draw/Modify/Annotation toolboxes, tabbed documents, WCS ViewCube, docked Layers & Properties palettes, and live multi-language switching.",
+      "meta": "Desktop Host · Direct3D 12 / Vulkan / OpenGL",
+      "summary": "Zero-Electron Rust desktop shell with Direct3D 12/Vulkan wgpu rendering, automatic GPU probe fallback, and 3D SpaceMouse support.",
+      "headline": "Fast native startup, crisp DPI scaling, and crash-resilient GPU startup.",
+      "about": "Hosts the complete CAD workspace in a single native Windows x64 executable (`cadstrike.exe`) with automatic startup GPU probing, software WARP fallback if drivers fail, multi-window pop-outs, and clean-room geometric UI icons.",
       "features": [
         {
           "title": "No Electron, no WebView",
-          "text": "Ships as a single statically linked Windows x64 MSVC executable with embedded icon resources."
+          "text": "Statically linked MSVC binary with embedded CADStrike icon and Windows VERSIONINFO."
         },
         {
-          "title": "Ergonomic drafting chrome",
-          "text": "Drafting/Modeling ribbon tabs, document tabs, command bar, and snap/grid/ortho status toggles."
+          "title": "Startup GPU probe & safe mode",
+          "text": "Tests graphics drivers out-of-process and recovers cleanly without corrupting user settings."
         },
         {
-          "title": "Swappable frontend boundary",
-          "text": "Keeps UI rendering decoupled from cadcraft-engine and cadcraft-doc."
+          "title": "Clean-room MIT/Apache icons",
+          "text": "Replaces every upstream brand-restricted icon master with freshly authored geometric SVGs."
         }
       ],
       "specs": {
-        "Workspace": "foundation/crates/ui-egui",
-        "Stack": "eframe / egui / wgpu",
-        "App ID": "local.cadstrike",
-        "Binary": "cadstrike.exe (GUI x64)"
+        "Workspace": "apps/solidcraft + crates/ui-egui",
+        "Binary": "cadstrike.exe (x64 GUI)",
+        "Renderer": "wgpu (D3D12 / Vulkan / GL / WARP)",
+        "Icons": "100% MIT OR Apache-2.0"
       },
-      "preview": "assets/cadstrike-workspace.png",
-      "plateCaption": "Pure Rust egui/wgpu drafting interface",
+      "preview": "assets/cadstrike-modeling.png",
+      "plateCaption": "Native pure-Rust wgpu & egui CAD workspace",
       "useRealLogo": false
     },
     {
-      "id": "cadcraft-doc",
-      "name": "Copy-on-Write Drawing DB",
-      "category": "Architecture & Tools",
-      "color": "#2DD4BF",
-      "meta": "Rust Crate · Entities, Tables & Undo Store",
-      "summary": "Copy-on-write entity store managing model space, layouts, symbol tables, blocks, and instant undo snapshots.",
-      "headline": "Structural sharing keeps undo history fast and memory light.",
-      "about": "Holds the authoritative CAD entity graph, handle allocation, layer/linetype/text/dimension symbol tables, block definitions, and paper-space layout records using copy-on-write snapshots so complex edits revert cleanly.",
-      "features": [
-        {
-          "title": "Copy-on-write snapshots",
-          "text": "Enables reliable multi-step undo/redo without duplicating unchanged entities."
-        },
-        {
-          "title": "Full CAD symbol tables",
-          "text": "Models layers, linetypes, text styles, dimension styles, viewports, and layouts faithfully."
-        },
-        {
-          "title": "Deterministic handle tracking",
-          "text": "Preserves entity handles across DXF/DWG round-trips and automation commands."
-        }
-      ],
-      "specs": {
-        "Workspace": "foundation/crates/doc",
-        "Store": "Copy-on-write entity DB",
-        "Spaces": "Model + Paper Layouts",
-        "License": "MIT OR Apache-2.0"
-      },
-      "preview": "assets/cadstrike-layout.png",
-      "plateCaption": "Unified model and paper-space database",
-      "useRealLogo": true
-    },
-    {
-      "id": "cadcraft-mcp",
-      "name": "CLI & MCP Automation",
+      "id": "cadstrike-cli-mcp",
+      "name": "Headless CLI & MCP Server",
       "category": "Architecture & Tools",
       "color": "#0EA5E9",
-      "meta": "App & Crate · Headless CLI + JSON-RPC 2.0 MCP",
-      "summary": "cadcraft-cli drives headless conversions, scripted edits, windowed renders, and a path-confined MCP server over stdio.",
-      "headline": "Inspect, script, convert, and render CAD drawings from terminals or AI agents.",
-      "about": "Includes cadcraft-cli (info, convert, run, commands, mcp) and the cadcraft-mcp JSON-RPC 2.0 server. Confine headless automation strictly to approved folders via --automation-read-root and --automation-write-root.",
+      "meta": "Automation · --cli Mode & JSON-RPC 2.0 MCP",
+      "summary": "Run scripted CAD modeling, STEP/STL conversions, headless renders, and local AI assistant MCP automation from one executable.",
+      "headline": "Automate parametric parts and inspect B-Rep geometry from terminals or AI agents.",
+      "about": "Links the complete CLI and JSON-RPC 2.0 MCP server right into `cadstrike.exe --cli` (and `solidcraft-cli`), supporting deterministic command replay, batch export, geometry queries, and live viewport screenshots.",
       "features": [
         {
-          "title": "Headless batch pipeline",
-          "text": "Convert DXF/DWG to SVG or PNG, query drawing metadata, or chain --cmd edits with {last} handle chaining."
+          "title": "Unified desktop + CLI binary",
+          "text": "Invoke `cadstrike.exe --cli` for headless builds, conversions, and MCP sessions."
         },
         {
-          "title": "MCP over stdio",
-          "text": "Lets local agents inspect entities, invoke CAD commands, and verify visual renders deterministically."
+          "title": "Full command schema over MCP",
+          "text": "Expose every modeling, sketch, sheet-metal, assembly, and drawing command over JSON-RPC 2.0."
         },
         {
-          "title": "Explicit path confinement",
-          "text": "Supports repeatable read/write root allowlists for safe automated workflows."
+          "title": "Rhai sandboxed plugins",
+          "text": "Extend CADStrike with deterministic Rhai scripts and WebAssembly plugins."
         }
       ],
       "specs": {
-        "Crates": "cadcraft-cli + cadcraft-mcp",
-        "Protocol": "JSON-RPC 2.0 (stdio)",
-        "Subcommands": "info, convert, run, mcp",
-        "Security": "Read/Write root flags"
+        "Crates": "apps/solidcraft-cli + crates/mcp",
+        "Protocol": "JSON-RPC 2.0 MCP (stdio)",
+        "Scripting": "Rhai Sandbox + WASM Plugins",
+        "Headless": "cadstrike.exe --cli"
       },
-      "preview": "assets/cadstrike-layout.png",
-      "plateCaption": "Scriptable conversion and layout automation",
+      "preview": "assets/cadstrike-plate.png",
+      "plateCaption": "Deterministic CLI & MCP parametric automation",
       "useRealLogo": false
+    },
+    {
+      "id": "cadstrike-compliance",
+      "name": "Strict LICENSE-BRAND Hygiene",
+      "category": "Architecture & Tools",
+      "color": "#2DD4BF",
+      "meta": "Open-Source Compliance · Clean Fork Cutover",
+      "summary": "Preserves all upstream MIT/Apache-2.0 attribution while removing 100% of upstream LICENSE-BRAND marks and icon artwork.",
+      "headline": "Built cleanly on SolidCraft's open-source code with full respect for upstream brand boundaries.",
+      "about": "Keeps upstream LICENSE-MIT, LICENSE-APACHE, NOTICE, ATTRIBUTION.md, and THIRD-PARTY-LICENSES.txt intact while removing all SolidCraft brand kits, app/document icons, Rust mark polygons, and brand-licensed SVG masters.",
+      "features": [
+        {
+          "title": "Zero upstream brand residue",
+          "text": "Verified automatically by scripts/check_approved_branding.py in every CI build."
+        },
+        {
+          "title": "578 clean-room geometric SVGs",
+          "text": "Every LICENSE-BRAND UI icon master is replaced with freshly authored MIT/Apache-2.0 artwork."
+        },
+        {
+          "title": "Telemetry & updater stripped",
+          "text": "Compiles without usage-stats and disables upstream SolidCraft update checks and sponsor links."
+        }
+      ],
+      "specs": {
+        "Upstream": "tangency-labs/solidcraft v0.76.0",
+        "Code License": "MIT OR Apache-2.0",
+        "Brand Gate": "scripts/check_approved_branding.py",
+        "Ledger": "STRIKE-REDISTRIBUTION-NOTES.md"
+      },
+      "preview": "assets/cadstrike-surface.png",
+      "plateCaption": "Verified brand-clean open-source fork compliance",
+      "useRealLogo": true
     },
     {
       "id": "cadstrike-portable",
@@ -500,30 +507,30 @@ window.STRIKE_SITE_DATA = {
       "category": "Architecture & Tools",
       "color": "#14B8A6",
       "meta": "Release Pipeline · Isolated Profiles & Verification",
-      "summary": "Portable Windows x64 ZIP with portable.txt, isolated CADStrikeData profiles, embedded icon, and SHA-256 build manifest.",
+      "summary": "Portable Windows x64 ZIP with portable.txt, isolated CADStrikeData profiles, embedded CADStrike icon, and SHA-256 manifest.",
       "headline": "Clean local ownership with isolated data paths and verifiable releases.",
-      "about": "Built on GitHub Actions with static MSVC CRT, verified approved branding (check_approved_branding.py), embedded Windows VERSIONINFO, disabled upstream auto-updaters/Discord links, Azure Artifact Signing support, and a full build-manifest.json.",
+      "about": "Built on GitHub Actions with Rust 1.99.1 and static MSVC CRT, verified approved branding, embedded Windows VERSIONINFO (ProductName=CADStrike, OriginalFilename=cadstrike.exe), Azure Artifact Signing support, and SHA-256 checksums.",
       "features": [
         {
           "title": "Zero profile collision",
-          "text": "Stores portable settings and rotated logs in CADStrikeData (or %APPDATA%\\CADStrike) — never touching upstream profiles."
+          "text": "Stores portable settings and recovery in CADStrikeData (or %APPDATA%\\CADStrike) — never colliding with upstream SolidCraft."
         },
         {
           "title": "Offline & updater-free",
-          "text": "Disables upstream self-update checks and external community links for clean Strike Suite operation."
+          "text": "Omits usage-stats and disables upstream update polls for quiet Strike Suite operation."
         },
         {
           "title": "Verifiable release manifest",
-          "text": "Publishes binary_sha256, archive_sha256, commit SHA, and signing status in build-manifest.json."
+          "text": "Publishes CADStrike-windows-x64.zip, .sha256 sidecar, and build-manifest.json on every release."
         }
       ],
       "specs": {
         "Archive": "CADStrike-windows-x64.zip",
         "Portable Dir": "CADStrikeData (portable.txt)",
-        "CI Workflow": "release-windows.yml",
+        "CI Workflow": ".github/workflows/release-windows.yml",
         "Signing": "Azure Artifact Signing ready"
       },
-      "preview": "assets/cadstrike-workspace.png",
+      "preview": "assets/cadstrike-modeling.png",
       "plateCaption": "Portable Windows x64 Strike Suite release",
       "useRealLogo": true
     }

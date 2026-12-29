@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Style Hidden Edges</title>
+  <path d="M32 14 L48 45 L14 45 Z" fill="none" stroke="currentColor" stroke-width="4.0" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="28" cy="22" r="8" fill="currentColor"/>
+</svg>

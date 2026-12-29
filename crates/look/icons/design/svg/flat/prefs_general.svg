@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Prefs General</title>
+  <path d="M12 21 L52 21 M12 33 L52 33 M12 44 L52 44" fill="none" stroke="currentColor" stroke-width="4.0" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="34" cy="21" r="4" fill="currentColor"/>
+  <circle cx="36" cy="44" r="4" fill="currentColor"/>
+</svg>

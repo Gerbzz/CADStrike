@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Iso Analysis</title>
+  <defs><clipPath id="isoc"><circle cx="32" cy="32" r="22"/></clipPath></defs>
+  <g clip-path="url(#isoc)">
+    <path d="M8 8 L56 8 L56 56 L8 56 Z" fill="#e2e8ef"/>
+    <path d="M10 22 Q32 14 54 22 M10 32 Q32 24 54 32 M10 42 Q32 34 54 42" fill="none" stroke="#236ead" stroke-width="4.25" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M22 10 Q18 32 22 54 M32 10 Q28 32 32 54 M42 10 Q38 32 42 54" fill="none" stroke="#6f879c" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+  <circle cx="32" cy="32" r="22" fill="none" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

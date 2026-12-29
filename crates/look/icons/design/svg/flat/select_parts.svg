@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Select Parts</title>
+  <path d="M12 14 L51 14 L51 52 L12 52 Z" fill="none" stroke="currentColor" stroke-width="4.0" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M38 40 L50 44 L42 52 Z" fill="currentColor"/>
+</svg>

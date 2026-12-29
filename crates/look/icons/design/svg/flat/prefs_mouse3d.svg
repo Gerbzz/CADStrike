@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Prefs Mouse3d</title>
+  <path d="M12 20 L52 20 M12 34 L52 34 M12 44 L52 44" fill="none" stroke="currentColor" stroke-width="4.0" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="32" cy="20" r="4" fill="currentColor"/>
+  <circle cx="40" cy="44" r="4" fill="currentColor"/>
+</svg>

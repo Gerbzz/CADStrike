@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Curvature Map</title>
+  <defs><clipPath id="curvc"><circle cx="32" cy="32" r="22"/></clipPath></defs>
+  <g clip-path="url(#curvc)">
+    <path d="M8 8 L56 8 L56 24 L8 24 Z" fill="#b9ddf8"/>
+    <path d="M8 24 L56 24 L56 40 L8 40 Z" fill="#328bd3"/>
+    <path d="M8 40 L56 40 L56 56 L8 56 Z" fill="#c06f00"/>
+  </g>
+  <circle cx="32" cy="32" r="22" fill="none" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

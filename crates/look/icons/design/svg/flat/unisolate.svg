@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Unisolate</title>
+  <path d="M32 17 L50 50 L13 50 Z" fill="none" stroke="currentColor" stroke-width="4.0" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="34" cy="29" r="8" fill="currentColor"/>
+</svg>

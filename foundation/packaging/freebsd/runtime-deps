@@ -1,9 +1,0 @@
-dbus
-libX11
-libXcursor
-libXi
-libxkbcommon
-mesa-dri
-mesa-libs
-vulkan-loader
-wayland

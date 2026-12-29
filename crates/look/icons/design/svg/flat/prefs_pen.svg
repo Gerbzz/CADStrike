@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Prefs Pen</title>
+  <path d="M12 23 L52 23 M12 34 L52 34 M12 48 L52 48" fill="none" stroke="currentColor" stroke-width="4.0" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="40" cy="23" r="4" fill="currentColor"/>
+  <circle cx="42" cy="48" r="4" fill="currentColor"/>
+</svg>

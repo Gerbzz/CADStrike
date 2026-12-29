@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Select Features</title>
+  <path d="M16 18 L47 18 L47 49 L16 49 Z" fill="none" stroke="currentColor" stroke-width="4.0" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M42 28 L54 32 L46 40 Z" fill="currentColor"/>
+</svg>

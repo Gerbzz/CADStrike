@@ -1,122 +1,83 @@
 <p align="center">
-  <a href="https://gerbzz.github.io/CADStrike/"><strong>CADStrike website</strong></a>
-  &nbsp; · &nbsp; <a href="https://github.com/Gerbzz/CADStrike/releases/latest">Windows download</a>
-  &nbsp; · &nbsp; <a href="https://gerbzz.github.io/CADStrike/#ch-timeline">Gallery</a>
-</p>
-
-<p align="center">
-  <img src="assets/branding/CADStrike.png" alt="Approved CADStrike logo" width="132" height="132" />
+  <img src="assets/branding/CADStrike.png" alt="CADStrike" width="128" height="128">
 </p>
 
 <h1 align="center">CADStrike</h1>
 
 <p align="center">
-  <a href="https://prowebdevsolutions.com"><picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/branding/PWDS-logo-orange.svg">
-    <img src="assets/branding/PWDS-logo.png" alt="PWDS company logo" width="112">
-  </picture></a>
+  <strong>Pure-Rust 3D Parametric CAD &amp; 2D Technical Drafting for Windows</strong><br>
+  Powered by the <code>SolidCore</code> B-Rep kernel and <a href="https://github.com/tangency-labs/solidcraft"><code>tangency-labs/solidcraft</code></a> <code>v0.76.0</code> (<code>MIT OR Apache-2.0</code>).
 </p>
 
 <p align="center">
-  <strong>Give an idea its dimensions.</strong> Native Rust 2D technical drafting with command-line precision, object snaps, geometric constraints, DXF/DWG interoperability, and paper-space PDF plotting.
+  <a href="https://gerbzz.github.io/CADStrike/"><strong>Live Showcase Site</strong></a> &nbsp;&middot;&nbsp;
+  <a href="https://github.com/Gerbzz/CADStrike/releases/latest"><strong>Windows x64 Portable Release</strong></a> &nbsp;&middot;&nbsp;
+  <a href="STRIKE-REDISTRIBUTION-NOTES.md"><strong>Brand &amp; License Compliance</strong></a>
 </p>
 
 <p align="center">
-  Native Rust (eframe / egui / wgpu) &nbsp; · &nbsp; Windows x64 &nbsp; · &nbsp; <a href="foundation/LICENSE-MIT">MIT / Apache-2.0 foundation</a> &nbsp; · &nbsp; <a href="https://github.com/Gerbzz/CADStrike/actions/workflows/release-windows.yml">Windows builds</a> &nbsp; · &nbsp; <a href="PROJECT.md">Architecture &amp; signing</a>
+  <img src="docs/assets/cadstrike-modeling.png" alt="CADStrike 3D parametric modeling workspace with multi-track 2D history timeline" width="960">
 </p>
 
 <p align="center">
-  <a href="https://gerbzz.github.io/CADStrike/"><img src="docs/assets/cadstrike-workspace.png" width="100%" alt="CADStrike 2D drafting desktop displaying an apartment floor plan in apartment.dxf with hatched walls, room schedule table, multileader note, architectural dimensions, Layers and Properties panels, and bottom command line" /></a>
+  <img src="docs/assets/cadstrike-overview.svg" alt="Three core workflows in CADStrike: 3D B-Rep Solids, Sheet Metal & Joints, and 2D Drawings & STEP" width="960">
 </p>
 
-## Quick start
+## Highlights
 
-<p align="center">
-  <img src="docs/assets/cadstrike-overview.svg" alt="Draft and snap with geometric constraints, open and save DXF and DWG drawings, and plot paper-space layouts to PDF." width="100%" />
-</p>
+- **Exact Pure-Rust B-Rep Modeling (`SolidCore`)**: Sketch-driven extrude, revolve, sweep, loft, hole, fillet, chamfer, shell, draft, ribs, bosses, Booleans, and parametric configuration tables with full multi-track 2D feature history and rollback.
+- **Sheet Metal &amp; Weldments**: Base flanges, edge bends, hems, miters, relief cuts, K-factor flat pattern unfolding, structural frame profiles, and weld beads.
+- **Assemblies &amp; Motion Joints**: Multi-component hierarchies, linked external designs, rigid/revolute/slider/cylindrical/planar/ball joints, interference checks, and associative motion traces.
+- **Class-A NURBS Surfacing**: Boundary patches, G1/G2 blends, ruled/offset/trim/stitch surfaces, zebra stripe analysis, curvature combs, and deviation inspection.
+- **Associative 2D Technical Drawings**: Projected orthographic, section, detail, and broken views, associative dimensions, GD&amp;T callouts, balloons, BOM tables, and vector PDF / DXF sheet exports.
+- **CAD &amp; Mesh Interchange**: Native **STEP (AP214/AP242)**, **IGES**, **DXF**, **KiCad PCB**, **STL**, **3MF**, **OBJ**, and **glTF/GLB**, plus CPU ray-traced studio rendering (`raytrace-cpu` + `bundled-render-library`).
+- **Headless CLI &amp; MCP Automation**: Built-in CLI mode (`--cli`) and JSON-RPC 2.0 MCP server for scripted modeling, geometry inspection, batch conversion, and deterministic visual verification.
+- **Clean Strike Suite Ownership**: Zero Electron/WebView overhead, static MSVC CRT, telemetry compiled out (`usage-stats` omitted), upstream SolidCraft auto-updater and sponsor links disabled, isolated settings in `%APPDATA%\CADStrike` or portable `CADStrikeData` (when `portable.txt` sits beside `cadstrike.exe`).
 
-1. Download the [latest Windows portable ZIP](https://github.com/Gerbzz/CADStrike/releases/latest) (`CADStrike-windows-x64.zip`), extract it, and run `cadstrike.exe`.
-2. Try typing directly at the command line: `line 0,0 @120,0 @0,80 c`, `circle 60,40 15`, then `zoom e`. Object snaps, polar tracking, ortho, grips, and right-click-to-repeat work out of the box.
-3. Open existing **DXF** (R12–2018) or **DWG** (R13–2018 via `acadrust`) drawings, or import an older `.cadstrike` v1 bracket/disk project via **File → Import CADStrike sketch** without modifying the original file.
-4. Keep `portable.txt` beside `cadstrike.exe` to store settings, autosaves, and rotated logs inside `CADStrikeData` with no external updaters or background accounts.
+## Workspace Layout
 
-> Verify your release download in PowerShell with `Get-FileHash .\CADStrike-windows-x64.zip -Algorithm SHA256` and compare against `archive_sha256` in `build-manifest.json` from the same GitHub Release.
+| Path | Role |
+|---|---|
+| [`apps/solidcraft`](apps/solidcraft) | Primary desktop binary (`cadstrike.exe`, `[[bin]] name = "cadstrike"`), Windows `.res` icon &amp; `VERSIONINFO` embedding, portable mode (`CADStrikeData`), and wgpu/egui host shell. |
+| [`solidcore/`](solidcore) | Vendored pure-Rust exact B-Rep solid modeling kernel (`solidcore-ops`, `solidcore-step`, `cad-geom`, `cad-mesh`). |
+| [`crates/engine`](crates/engine) &amp; [`crates/doc`](crates/doc) | Parametric feature engine, document model, command registry, crash recovery, and plugin sandbox. |
+| [`crates/sketch`](crates/sketch) &amp; [`crates/feature-*`](crates) | 2D/3D parametric sketch constraint solver plus feature crates for sheet metal, drawings, holes, frames, welds, forms, routing, and CAM. |
+| [`crates/io`](crates/io) &amp; [`crates/mcp`](crates/mcp) | STEP/IGES/DXF/STL/3MF/OBJ/glTF/KiCad I/O and local JSON-RPC 2.0 MCP automation server. |
+| [`crates/ui-egui`](crates/ui-egui), [`crates/look`](crates/look) &amp; [`crates/viewport`](crates/viewport) | Native `egui`/`wgpu` CAD interface, clean-room MIT/Apache-2.0 geometric icon masters, and CADStrike application mark renderer. |
+| [`assets/branding/`](assets/branding) | Approved first-party PWDS CADStrike brand artwork (`CADStrike.png`, `CADStrike.ico`, `CADStrike-128.rgba`) and `provenance.json`. |
+| [`docs/`](docs) | CADStrike GitHub Pages showcase site ([`gerbzz.github.io/CADStrike`](https://gerbzz.github.io/CADStrike/)). |
 
-## Real workspace views
+## Build &amp; Verify on Windows
 
-<table>
-  <tr>
-    <td width="50%" valign="top">
-      <a href="docs/assets/cadstrike-bracket.png"><img src="docs/assets/cadstrike-bracket.png" width="100%" alt="Mechanical mounting bracket drawing in Bracket.dwg with bolt-hole centerlines, dimensions, ANSI31 hatched Section A-A, material notes, and title block" /></a>
-      <br/><strong>Mechanical DWG &amp; constraints</strong><br/>
-      Two-view part drafting with centerlines, ANSI31 section hatching, associative dimensions, damped Gauss-Newton geometric constraints, and native DWG/DXF read-write.
-    </td>
-    <td width="50%" valign="top">
-      <a href="docs/assets/cadstrike-layout.png"><img src="docs/assets/cadstrike-layout.png" width="100%" alt="Paper-space A1 Plan layout sheet showing a white printable sheet with scaled viewport, Layers and Properties inspectors, and PAPER status bar indicator" /></a>
-      <br/><strong>Paper-space layouts &amp; PDF plotting</strong><br/>
-      Compose scaled viewports on A1 or custom sheets, double-click into model space through a viewport, configure per-viewport layer freeze, and export crisp vector PDF, SVG, or PNG.
-    </td>
-  </tr>
-</table>
-
-<p align="center">
-  <a href="https://gerbzz.github.io/CADStrike/#ch-timeline">Explore the interactive gallery and module index on the CADStrike website</a>
-</p>
-
-## Development
-
-<details>
-<summary><strong>Workspace guide</strong> · Nested CADCraft foundation desktop and retained legacy part workflow</summary>
-
-This repository intentionally maintains two separate Cargo workspaces (see [PROJECT.md](PROJECT.md) and [docs/CADCRAFT_FOUNDATION.md](docs/CADCRAFT_FOUNDATION.md)):
-
-| Workspace / Package | What it does |
-| --- | --- |
-| [`foundation/apps/cadcraft`](foundation/apps/cadcraft) (`cadstrike`) | Primary local 2D drafting desktop (`eframe` / `egui` / `wgpu`), isolated `%APPDATA%\CADStrike` and portable `CADStrikeData` profiles, disabled upstream updater/Discord hooks, and embedded Windows identity resources. |
-| [`foundation/crates/engine`](foundation/crates/engine) (`cadcraft-engine`) | Interactive command line, prompts with `[Keywords]`, aliases, object snaps, selection, undo, and `.scr` scripts. |
-| [`foundation/crates/geom`](foundation/crates/geom) & [`constraints`](foundation/crates/constraints) | Double-precision `f64` curve/offset/intersection kernel and damped Gauss-Newton geometric + dimensional constraint solver with expression parameters. |
-| [`foundation/crates/doc`](foundation/crates/doc) & [`render`](foundation/crates/render) | Copy-on-write drawing database (entities, symbol tables, blocks, paper-space layouts) plus display lists and `tiny-skia` CPU rasterization. |
-| [`foundation/crates/io`](foundation/crates/io) & [`fonts`](foundation/crates/fonts) | DXF (R12–2018), DWG (via `acadrust`), SVG/PDF import, vector PDF/SVG/PNG export, single-stroke drafting font, and HarfBuzz/BiDi `MTEXT` shaping. |
-| [`foundation/crates/cadstrike-project`](foundation/crates/cadstrike-project) | Strict `.cadstrike` v1 reader and `strikeimportsketch` command importing legacy bracket/disk sketches into separate unsaved metric 2D drawings. |
-| [`foundation/apps/cadcraft-cli`](foundation/apps/cadcraft-cli) & [`crates/mcp`](foundation/crates/mcp) | Headless CLI (`info`, `convert`, `run`, `commands`, `mcp`) and JSON-RPC 2.0 MCP server with path-confined automation roots. |
-| Root [`Cargo.toml`](Cargo.toml) (`cadstrike-ui`, `cadstrike`) | Retained legacy first-party bracket/disk editor and binary STL reference export CLI. Kept separate so existing `.cadstrike` v1 projects remain readable and exportable. |
-
-</details>
-
-<details>
-<summary><strong>Build and verify on Windows</strong> · Launcher script, manual Cargo, branding contract, and legacy CLI</summary>
-
-Install a Rust toolchain supporting edition 2024 (Rust 1.95+) and the Windows desktop SDK (`rc.exe`) required for embedded icon/version resources. From the repository root:
+Install Rust `1.99.1` (matching [`rust-toolchain.toml`](rust-toolchain.toml)) with the `x86_64-pc-windows-msvc` target, then run from the repository root:
 
 ```powershell
-.\scripts\Start-CADStrike.ps1 -PlanOnly   # inspect workspace, binary, and Git SHA stamp; no build or launch
-.\scripts\Start-CADStrike.ps1 -BuildOnly  # build foundation desktop without launching
-.\scripts\Start-CADStrike.ps1             # build if needed and start CADStrike (pass -AppArguments @('--sample') for sample drawing)
-```
-
-For manual Cargo builds and branding checks, always target `foundation/Cargo.toml` explicitly:
-
-```powershell
+# 1. Verify approved PWDS branding & LICENSE-BRAND hygiene
 python scripts/check_approved_branding.py
-$env:CADCRAFT_REQUIRE_WINRES = "1"
-$env:CADCRAFT_BUILD_SHA = (git rev-parse --short=12 HEAD)
-cargo run --locked --manifest-path foundation/Cargo.toml --package cadstrike --bin cadstrike --target-dir foundation/target
+
+# 2. Verify workspace metadata and rebranded crate tests
+cargo metadata --no-deps --format-version 1 | Out-Null
+cargo test --locked --package solidcraft-viewport --lib app_icon
+cargo test --locked --package solidcraft-look
+cargo test --locked --package solidcraft --test windows_resources `
+  --no-default-features `
+  --features raytrace-cpu,bundled-render-library,profile,mesh-convert,cadir,solidcore
+
+# 3. Build portable Windows x64 release binary (no telemetry / usage-stats)
+$env:CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS = "-C target-feature=+crt-static"
+cargo build --release --locked `
+  --package solidcraft `
+  --bin cadstrike `
+  --no-default-features `
+  --features raytrace-cpu,bundled-render-library,profile,mesh-convert,cadir,solidcore `
+  --target x86_64-pc-windows-msvc
 ```
 
-To use the retained legacy bracket/disk editor or CLI from the root workspace (note that root `cadstrike` is the legacy CLI, whereas `foundation/target/.../cadstrike.exe` is the primary desktop):
+The release executable is emitted at `target\x86_64-pc-windows-msvc\release\cadstrike.exe` with embedded `CADStrike.ico`, `ProductName = "CADStrike"`, and `OriginalFilename = "cadstrike.exe"`.
 
-```powershell
-cargo test --locked --offline
-cargo run --locked --offline --features native-ui --bin cadstrike-ui
-cargo run --locked --offline --bin cadstrike -- new-bracket 80 50 10 6 bracket.cadstrike
-cargo run --locked --offline --bin cadstrike -- export-stl bracket.cadstrike bracket.stl
-```
+## Releases, Attribution &amp; Licensing
 
-</details>
-
-## Scope, verification, and licensing
-
-- **Honest scope:** Published `main` centers on the pinned Rust 2D CADCraft drafting desktop in [`foundation/`](foundation/) with visible `.cadstrike` v1 sketch import. General 3D parametric B-rep solids, assemblies, STEP export, and cross-platform release acceptance remain open future work. See [docs/CADCRAFT_FOUNDATION.md](docs/CADCRAFT_FOUNDATION.md) and [docs/SOURCE_BUILD_PROVENANCE.md](docs/SOURCE_BUILD_PROVENANCE.md) for current audit evidence and boundaries.
-- **Automated Windows releases & signing:** Official Windows x64 portable archives (`CADStrike-windows-x64.zip`) and `build-manifest.json` SHA-256 manifests are built on GitHub-hosted runners via [`.github/workflows/release-windows.yml`](.github/workflows/release-windows.yml), with branding checks (`scripts/check_approved_branding.py`), PE subsystem/`VERSIONINFO` verification, and Azure Artifact Signing support.
-- **Upstream attribution & licenses:** The nested [`foundation/`](foundation/) workspace is based on pinned [`storytold/cadcraft`](https://github.com/storytold/cadcraft) `v0.22.1` under `MIT OR Apache-2.0` ([`foundation/LICENSE-MIT`](foundation/LICENSE-MIT), [`foundation/LICENSE-APACHE`](foundation/LICENSE-APACHE), [`foundation/NOTICE`](foundation/NOTICE), [`foundation/ATTRIBUTION.md`](foundation/ATTRIBUTION.md)). Native DWG interoperability links `acadrust` under `MPL-2.0` ([`foundation/licenses/dwg/`](foundation/licenses/dwg/)). Third-party Rust dependencies retain their upstream licenses as recorded in the corresponding `Cargo.lock` files. No separate first-party license has been selected for the retained original root checkpoint.
-- **PWDS brand artwork:** Approved first-party Strike branding artwork under `assets/branding/` is separate from the donor MIT/Apache grant; see [`foundation/STRIKE-REDISTRIBUTION-NOTES.md`](foundation/STRIKE-REDISTRIBUTION-NOTES.md). The company mark in this masthead is the [official PWDS logo](https://github.com/Gerbzz/PWDS-Website/blob/main/public/prowebdevsolutions-logo.png), with the [official orange display asset](https://prowebdevsolutions.com/images/prowebdevsolutions-logo-orange.svg) for dark backgrounds.
+- **Automated Windows CI &amp; Signing**: [`.github/workflows/release-windows.yml`](.github/workflows/release-windows.yml) builds and verifies `cadstrike.exe`, checks PE x64 GUI headers and `VERSIONINFO`, supports Azure Artifact Signing with Authenticode verification, and packages `CADStrike-windows-x64.zip`, `CADStrike-windows-x64.zip.sha256`, and `build-manifest.json`.
+- **Upstream Open-Source Attribution**: CADStrike is powered by [`tangency-labs/solidcraft`](https://github.com/tangency-labs/solidcraft) `v0.76.0` (commit `3aa20ac35a1bfc89460ce4aa8a596d3f2159d798`) under **`MIT OR Apache-2.0`**. Upstream [`LICENSE-MIT`](LICENSE-MIT), [`LICENSE-APACHE`](LICENSE-APACHE), [`NOTICE`](NOTICE), [`ATTRIBUTION.md`](ATTRIBUTION.md), and [`THIRD-PARTY-LICENSES.txt`](THIRD-PARTY-LICENSES.txt) are preserved intact.
+- **Strict `LICENSE-BRAND` Compliance**: All upstream `LICENSE-BRAND` (`LicenseRef-SolidCraft-Brand`) artwork — including SolidCraft logos, app icons, document icons, Rust mark geometry, and brand-licensed UI SVG icon masters — has been removed and replaced with first-party PWDS CADStrike branding and clean-room `MIT OR Apache-2.0` geometric SVG icons. See [`STRIKE-REDISTRIBUTION-NOTES.md`](STRIKE-REDISTRIBUTION-NOTES.md) for the complete compliance ledger.
+- **First-Party PWDS Artwork**: Approved CADStrike brand assets in [`assets/branding/`](assets/branding) (with the [PWDS mark](assets/branding/PWDS-logo-orange.svg)) are separate from the upstream open-source code grant.

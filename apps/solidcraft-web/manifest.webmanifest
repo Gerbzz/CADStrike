@@ -1,0 +1,14 @@
+{
+  "name": "CADStrike",
+  "short_name": "CADStrike",
+  "description": "Pure-Rust 3D parametric CAD and 2D technical drafting (powered by SolidCraft).",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#1f232b",
+  "theme_color": "#343840",
+  "categories": ["productivity", "utilities"],
+  "icons": [
+    { "src": "CADStrike.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
