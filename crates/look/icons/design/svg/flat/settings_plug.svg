@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Settings Plug</title>
+  <path d="M12 23 L52 23 M12 32 L52 32 M12 48 L52 48" fill="none" stroke="currentColor" stroke-width="4.0" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="32" cy="23" r="4" fill="currentColor"/>
+  <circle cx="19" cy="48" r="4" fill="currentColor"/>
+</svg>

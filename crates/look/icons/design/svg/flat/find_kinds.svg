@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Find Kinds</title>
+  <path d="M32 16 L49 51 L13 51 Z" fill="none" stroke="currentColor" stroke-width="4.0" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="39" cy="41" r="6" fill="currentColor"/>
+</svg>

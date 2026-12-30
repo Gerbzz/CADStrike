@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Weld Symbol Stud</title>
+  <path d="M14 42 L50 42 M31 20 L31 42" fill="none" stroke="currentColor" stroke-width="4.0" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M12 50 L52 50" fill="none" stroke="currentColor" stroke-width="4.0" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="34" cy="14" r="2.5" fill="currentColor"/>
+</svg>

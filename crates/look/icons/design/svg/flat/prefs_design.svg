@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Prefs Design</title>
+  <path d="M12 24 L52 24 M12 34 L52 34 M12 46 L52 46" fill="none" stroke="currentColor" stroke-width="4.0" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="39" cy="24" r="4" fill="currentColor"/>
+  <circle cx="30" cy="46" r="4" fill="currentColor"/>
+</svg>

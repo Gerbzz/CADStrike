@@ -1,0 +1,49 @@
+{
+  "area": "history",
+  "bodies": {},
+  "calls": [],
+  "case": "cov-timeline-move-to-group-non-contiguous-refused",
+  "expected": {
+    "method": "Notch goes next to Round in folder R, before the sketch it cuts with, on either side of Round: a cut cannot stand before its sketch",
+    "outcome": "refused",
+    "refusal": "moving the selected features there breaks Notch (unknown sketch `NotchSketch` (it must come earlier in the timeline))",
+    "source": "invariants",
+    "sources": [],
+    "what": "timeline.move_to_group of a cut into a folder its sketch is outside of"
+  },
+  "expressible": false,
+  "operation_expressible": false,
+  "outcome": {
+    "engine_error": "step 8 (timeline.move_to_group): invalid parameters for `timeline.move_to_group`: moving the selected features there breaks Notch (unknown sketch `NotchSketch` (it must come earlier in the timeline))",
+    "ran": false
+  },
+  "result": [],
+  "rig": {
+    "error": null,
+    "known_failing": null,
+    "measured": null,
+    "refused_with": "step 8 (timeline.move_to_group): invalid parameters for `timeline.move_to_group`: moving the selected features there breaks Notch (unknown sketch `NotchSketch` (it must come earlier in the timeline))",
+    "status": "pass"
+  },
+  "sources": [],
+  "traced_ops": [
+    "extrude",
+    "copy",
+    "copy",
+    "tagged",
+    "blend_dropping",
+    "extrude",
+    "copy",
+    "copy",
+    "copy",
+    "copy",
+    "tagged",
+    "tagged",
+    "boolean"
+  ],
+  "ungraded": [],
+  "what": "timeline.move_to_group of a cut into a folder its sketch is outside of",
+  "why_not": [
+    "the failure is SolidCraft's, not a kernel operation's: step 8 (timeline.move_to_group): invalid parameters for `timeline.move_to_group`: moving the selected features there breaks Notch (unknown sketch `NotchSketch` (it must come earlier in the timeline))"
+  ]
+}

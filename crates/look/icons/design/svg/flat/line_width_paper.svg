@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Line Width Paper</title>
+  <path d="M16 18 L51 18 M16 32 L45 32 M16 46 L38 46" fill="none" stroke="currentColor" stroke-width="5.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="38" cy="46" r="2.8" fill="currentColor"/>
+</svg>

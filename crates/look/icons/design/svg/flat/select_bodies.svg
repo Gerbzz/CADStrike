@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Select Bodies</title>
+  <path d="M13 16 L44 16 L44 47 L13 47 Z" fill="none" stroke="currentColor" stroke-width="4.0" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M25 41 L37 45 L29 53 Z" fill="currentColor"/>
+</svg>

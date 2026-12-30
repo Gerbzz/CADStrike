@@ -1,0 +1,10 @@
+{
+  "final": {},
+  "notes": {
+    "construction": "Fix the bottom dot's position",
+    "infinite": "Make the infinity symbol use the 'Line art' colour",
+    "pattern_flip": "This feels sparse. Improve the composition",
+    "sheet_rules": "Make the top line also blue"
+  },
+  "version": 1
+}

@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>CADStrike — Native 2D technical drafting for Windows</title>
-  <meta name="description" content="Give an idea its dimensions. Draft in pure Rust with command-line precision, object snaps, parametric constraints, DXF/DWG support, and paper-space PDF plotting.">
+  <title>CADStrike — Pure-Rust 3D Parametric CAD &amp; 2D Drafting for Windows</title>
+  <meta name="description" content="Design parametric 3D B-Rep parts, sheet metal, assemblies, Class-A surfaces, and 2D technical drawings in pure Rust with STEP, IGES, DXF, STL, glTF, and MCP automation.">
   <link rel="canonical" href="https://gerbzz.github.io/CADStrike/">
-  <meta property="og:title" content="CADStrike — Native 2D technical drafting for Windows">
-  <meta property="og:description" content="Local Rust 2D CAD desktop with DXF/DWG interoperability, geometric constraints, associative dimensions, and portable Windows packaging.">
+  <meta property="og:title" content="CADStrike — Pure-Rust 3D Parametric CAD &amp; 2D Drafting for Windows">
+  <meta property="og:description" content="Local pure-Rust 3D parametric CAD &amp; 2D technical drafting desktop powered by SolidCore B-Rep, egui, and wgpu with STEP/IGES/DXF/STL/glTF and portable Windows packaging.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://gerbzz.github.io/CADStrike/">
-  <meta property="og:image" content="https://gerbzz.github.io/CADStrike/assets/cadstrike-workspace.png">
+  <meta property="og:image" content="https://gerbzz.github.io/CADStrike/assets/cadstrike-modeling.png">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#080b12">
   <link rel="icon" href="assets/favicon.ico" sizes="any">
@@ -67,12 +67,11 @@
   <div class="nv-overlay-backdrop" id="nv-about-backdrop" aria-hidden="true"></div>
   <div class="nv-about-card" id="nv-about-card" role="dialog" aria-modal="true" aria-label="About CADStrike" inert>
     <div class="nv-about-head">
-      <span class="nv-about-kicker">About CADStrike</span>
+      <h2 class="nv-about-title">3D parametric CAD &amp; 2D drafting in Rust</h2>
       <button type="button" class="nv-icon-close" id="nv-about-close" aria-label="Close about panel">&times;</button>
     </div>
-    <h2 class="nv-about-title">2D technical drafting in Rust</h2>
     <p class="nv-about-copy">
-      A local CAD desktop built on the pinned Rust CADCraft foundation. Draft with command-line precision, object snaps, geometric constraints, DXF/DWG interoperability, paper-space PDF plotting, and legacy .cadstrike sketch import.
+      A local CAD desktop built on the pure-Rust SolidCore B-Rep kernel and SolidCraft v0.76.0 engine. Author feature-based 3D solids, sheet metal bends, kinematic assemblies, Class-A NURBS surfaces, and associative 2D technical drawings with STEP, IGES, DXF, STL, glTF, and headless MCP support.
     </p>
     <nav class="nv-about-nav" aria-label="On this page">
       <ul>
@@ -92,13 +91,13 @@
       <ul>
         <li><a href="https://github.com/Gerbzz/CADStrike" target="_blank" rel="noopener">Source on GitHub</a></li>
         <li><a href="https://github.com/Gerbzz/CADStrike/releases/latest" target="_blank" rel="noopener">Latest Release</a></li>
-        <li><a href="https://github.com/Gerbzz/CADStrike/blob/main/PROJECT.md" target="_blank" rel="noopener">Architecture Specs</a></li>
-        <li><a href="https://github.com/Gerbzz/CADStrike/blob/main/foundation/ATTRIBUTION.md" target="_blank" rel="noopener">Licenses &amp; Attribution</a></li>
+        <li><a href="https://github.com/Gerbzz/CADStrike/blob/main/STRIKE-REDISTRIBUTION-NOTES.md" target="_blank" rel="noopener">Brand &amp; Redistribution Notes</a></li>
+        <li><a href="https://github.com/Gerbzz/CADStrike/blob/main/ATTRIBUTION.md" target="_blank" rel="noopener">Licenses &amp; Attribution</a></li>
       </ul>
     </nav>
     <div class="nv-about-foot">
       <img src="assets/pwds-logo-orange.svg" alt="ProWebDevSolutions" class="nv-foot-logo" width="60" height="26" loading="eager">
-      <span class="nv-about-legal">Built in Rust by ProWebDevSolutions (@Gerbzz). Foundation based on storytold/cadcraft (MIT OR Apache-2.0; DWG via acadrust under MPL-2.0).</span>
+      <span class="nv-about-legal">Built in Rust by ProWebDevSolutions (@Gerbzz). Engine powered by tangency-labs/solidcraft v0.76.0 (MIT OR Apache-2.0).</span>
     </div>
   </div>
 
@@ -132,7 +131,7 @@
       <li class="nv-chapter-item is-active" data-drawer-ch="1">
         <button type="button" class="nv-chapter-jump" data-jump="#ch-timeline">
           <span class="nv-chapter-num">1</span>
-          <span class="nv-chapter-name">Gallery and technical drawings</span>
+          <span class="nv-chapter-name">3D modeling, joints &amp; surfaces</span>
         </button>
         <div class="nv-chapter-bar" aria-hidden="true">
           <div class="nv-chapter-bar-fill" id="nv-ch-bar-1"></div>
@@ -142,7 +141,7 @@
       <li class="nv-chapter-item" data-drawer-ch="2">
         <button type="button" class="nv-chapter-jump" data-jump="#ch-demos">
           <span class="nv-chapter-num">2</span>
-          <span class="nv-chapter-name">Drafting workspace and setup</span>
+          <span class="nv-chapter-name">Parametric engine &amp; portable setup</span>
         </button>
         <div class="nv-chapter-bar" aria-hidden="true">
           <div class="nv-chapter-bar-fill" id="nv-ch-bar-2"></div>
@@ -162,7 +161,7 @@
 
     <div class="nv-drawer-foot">
       <img src="assets/pwds-logo-orange.svg" alt="ProWebDevSolutions" class="nv-foot-logo" width="60" height="26" loading="eager">
-      <span class="nv-drawer-legal">CADStrike &middot; Windows x64 &middot; MIT / Apache-2.0 foundation</span>
+      <span class="nv-drawer-legal">CADStrike &middot; Windows x64 &middot; MIT OR Apache-2.0 engine</span>
     </div>
   </div>
 
@@ -178,7 +177,7 @@
       </div>
       <div class="nv-hero-inner">
         <h1 class="nv-hero-title">Give an idea its dimensions.</h1>
-        <p class="nv-hero-sub">Draft in pure Rust with the command line, object snaps, geometric constraints, and native DXF/DWG files — local, portable, and free from subscriptions.</p>
+        <p class="nv-hero-sub">Model parametric 3D B-Rep solids, sheet metal, assemblies, and 2D technical drawings in pure Rust — with native STEP, IGES, DXF, STL, glTF, and local MCP automation.</p>
         <div class="nv-hero-actions">
           <a class="nv-cta-primary" id="hero-download-btn" href="https://github.com/Gerbzz/CADStrike/releases/latest">
             <svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><path d="M1 1h7v7H1zM10 1h7v7h-7zM1 10h7v7H1zM10 10h7v7h-7z"/></svg>
@@ -186,10 +185,10 @@
           </a>
           <a class="nv-scroll-pill" href="#ch-timeline">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 13.5h11L2.5 2.5z"/><path d="M5 11h3.5L5 7.5z"/></svg>
-            Inspect drawings <span>3 views</span>
+            Inspect 3D &amp; 2D views <span>4 views</span>
           </a>
         </div>
-        <p class="nv-hero-meta">Pure Rust &amp; egui &nbsp;&middot;&nbsp; Windows x64 portable ZIP<span id="nv-version"></span></p>
+        <p class="nv-hero-meta">SolidCore B-Rep &amp; wgpu &nbsp;&middot;&nbsp; Windows x64 portable ZIP<span id="nv-version"></span></p>
       </div>
     </section>
 
@@ -197,21 +196,21 @@
       <div class="nv-timeline-sticky">
         <div class="nv-focal-stage" id="nv-focal-stage">
           <figure class="nv-focal-figure">
-            <button type="button" class="nv-plate-trigger nv-vitrine-trigger" id="nv-focal-btn" data-open-id="workflow-floorplan" aria-label="Open drawing capture in detail" aria-haspopup="dialog">
+            <button type="button" class="nv-plate-trigger nv-vitrine-trigger" id="nv-focal-btn" data-open-id="workflow-modeling" aria-label="Open 3D parametric modeling capture in detail" aria-haspopup="dialog">
               <span class="nv-vitrine-case" id="nv-focal-vitrine">
                 <span class="nv-vitrine-glow" aria-hidden="true"></span>
-                <img id="nv-focal-img" src="assets/cadstrike-workspace.png" alt="CADStrike 2D drafting workspace displaying an apartment floor plan in apartment.dxf with hatched walls, room schedule table, architectural dimensions, Layers and Properties panels, and bottom command line" width="1600" height="1000">
+                <img id="nv-focal-img" src="assets/cadstrike-modeling.png" alt="CADStrike 3D parametric modeling workspace showing a machined plate, feature browser, ribbon tabs for Model, Surface, Assemble, Sheet Metal, and Weldments, and a 2D multi-track feature history timeline" width="1600" height="900">
               </span>
             </button>
             <figcaption class="nv-caption">
               <div class="nv-caption-primary">
-                <button type="button" class="nv-caption-link" id="nv-focal-title-link" data-open-id="workflow-floorplan">Architectural floor plan — apartment.dxf</button>
+                <button type="button" class="nv-caption-link" id="nv-focal-title-link" data-open-id="workflow-modeling">Parametric 3D modeling &amp; 2D feature timeline</button>
                 <button type="button" class="nv-motion-toggle" id="nv-motion-toggle" hidden>Show still</button>
               </div>
-              <p class="nv-narrative-text" id="nv-focal-narrative">Hatched walls, TrueType MTEXT labels, a live Room Schedule table, multileaders, and architectural dimensions in model space.</p>
+              <p class="nv-narrative-text" id="nv-focal-narrative">Full feature-tree history across components with rollback markers, sketch-driven extrusions, fillets, chamfers, sheet metal, and weldments.</p>
             </figcaption>
           </figure>
-          <nav class="nv-scrubber" id="nv-scrubber" aria-label="Drawing gallery">
+          <nav class="nv-scrubber" id="nv-scrubber" aria-label="CAD gallery">
             <div class="nv-scrubber-inner">
               <div class="nv-scrubber-top">
                 <button type="button" class="nv-scrub-arrow" id="nv-scrub-prev" aria-label="Previous capture">&larr;</button>
@@ -220,11 +219,11 @@
                   id="nv-scrubber-track"
                   role="slider"
                   tabindex="0"
-                  aria-label="Select a drawing capture"
+                  aria-label="Select a CAD capture"
                   aria-valuemin="1"
-                  aria-valuemax="3"
+                  aria-valuemax="4"
                   aria-valuenow="1"
-                  aria-valuetext="01 Floor Plan"
+                  aria-valuetext="01 3D Modeling"
                 >
                   <div class="nv-scrubber-fill" id="nv-scrubber-fill"></div>
                   <span class="nv-scrubber-thumb" id="nv-scrubber-thumb" aria-hidden="true"></span>
@@ -232,9 +231,10 @@
                 <button type="button" class="nv-scrub-arrow" id="nv-scrub-next" aria-label="Next capture">&rarr;</button>
               </div>
               <div class="nv-scrubber-stops" id="nv-scrubber-stops">
-                <button type="button" class="nv-scrub-stop is-active" data-stop-idx="0"><span>01</span><em>Floor Plan</em></button>
-                <button type="button" class="nv-scrub-stop" data-stop-idx="1"><span>02</span><em>Bracket DWG</em></button>
-                <button type="button" class="nv-scrub-stop" data-stop-idx="2"><span>03</span><em>A1 Layout</em></button>
+                <button type="button" class="nv-scrub-stop is-active" data-stop-idx="0"><span>01</span><em>3D Modeling</em></button>
+                <button type="button" class="nv-scrub-stop" data-stop-idx="1"><span>02</span><em>Assemblies</em></button>
+                <button type="button" class="nv-scrub-stop" data-stop-idx="2"><span>03</span><em>Class-A Surface</em></button>
+                <button type="button" class="nv-scrub-stop" data-stop-idx="3"><span>04</span><em>Enclosure Case</em></button>
               </div>
             </div>
           </nav>
@@ -243,35 +243,35 @@
     </section>
 
     <section class="nv-section nv-monument-section" id="ch-demos" data-tint="prussian" data-chapter-id="2">
-      <h2 class="nv-chapter-statement">Draft, constrain, and plot</h2>
+      <h2 class="nv-chapter-statement">Sketch, model, assemble, and detail</h2>
       <div class="nv-vitrine-pair">
         <div class="nv-vitrine-item">
-          <button type="button" class="nv-plate-trigger nv-pair-vitrine" data-open-id="cadcraft-io" aria-label="Inspect mechanical DWG drawing and format interoperability">
-            <img src="assets/cadstrike-bracket.png" alt="Mounting bracket engineering drawing in Bracket.dwg showing front view with bolt holes, centerlines, dimensions, ANSI31 hatched Section A-A, material notes, and title block" width="1600" height="1000" loading="lazy">
+          <button type="button" class="nv-plate-trigger nv-pair-vitrine" data-open-id="solidcraft-assemblies" aria-label="Inspect multi-component assemblies and kinematic joints">
+            <img src="assets/cadstrike-assembly.png" alt="CADStrike assembly workspace displaying kinematic joints across components in the 2D Assembly and Joints timeline alongside the live 3D viewport" width="1600" height="900" loading="lazy">
           </button>
           <div class="nv-caption">
-            <h3>Native DXF, DWG, and legacy sketch import</h3>
-            <p>Read DXF (R12&ndash;2018) and DWG (R13&ndash;2018 via <strong>acadrust</strong>), write 2000&ndash;2018, and bring existing <strong>.cadstrike</strong> v1 bracket or disk sketches into a clean metric drawing with <strong>File &rarr; Import CADStrike sketch</strong>.</p>
+            <h3>Multi-component assemblies, sheet metal &amp; NURBS</h3>
+            <p>Constrain components with rigid, revolute, slider, cylindrical, and planar joints, unfold sheet metal flanges with K-factor bend tables, and loft G1/G2 Class-A NURBS surfaces directly on the pure-Rust <strong>SolidCore</strong> B-Rep kernel.</p>
           </div>
           <div class="nv-cursor-bar" id="nv-feature-bar" role="group" aria-label="Explore core CADStrike capabilities">
-            <p class="nv-cursor-heading">Core drafting modes &amp; formats</p>
-            <button type="button" class="nv-cursor-chip is-active" data-feature-chip="cadcraft-engine">Command Line</button>
-            <button type="button" class="nv-cursor-chip" data-feature-chip="cadcraft-constraints">Constraints</button>
-            <button type="button" class="nv-cursor-chip" data-feature-chip="cadcraft-io">DXF / DWG</button>
-            <button type="button" class="nv-cursor-chip" data-feature-chip="workflow-layouts">Paper Layouts</button>
-            <button type="button" class="nv-cursor-chip" data-feature-chip="cadstrike-project">.cadstrike v1</button>
-            <button type="button" class="nv-cursor-chip" data-feature-chip="cadcraft-mcp">CLI &amp; MCP</button>
-            <p class="nv-cursor-note" id="nv-feature-note" aria-live="polite">Prompts with clickable keywords, relative polar coordinates, AutoComplete, object snaps, and .scr scripts.</p>
+            <p class="nv-cursor-heading">Core CAD engines &amp; interchange</p>
+            <button type="button" class="nv-cursor-chip is-active" data-feature-chip="solidcore-brep">SolidCore B-Rep</button>
+            <button type="button" class="nv-cursor-chip" data-feature-chip="solidcraft-sheet-metal">Sheet Metal</button>
+            <button type="button" class="nv-cursor-chip" data-feature-chip="solidcraft-assemblies">Assemblies</button>
+            <button type="button" class="nv-cursor-chip" data-feature-chip="solidcraft-drawings">2D Drawings</button>
+            <button type="button" class="nv-cursor-chip" data-feature-chip="solidcraft-io">STEP / DXF / STL</button>
+            <button type="button" class="nv-cursor-chip" data-feature-chip="cadstrike-cli-mcp">CLI &amp; MCP</button>
+            <p class="nv-cursor-note" id="nv-feature-note" aria-live="polite">Exact pure-Rust B-Rep solids, Booleans, variable fillets, shells, chamfers, and analytic/NURBS surfaces.</p>
           </div>
         </div>
         <figure class="nv-vitrine-item">
-          <button type="button" class="nv-plate-trigger nv-pair-vitrine" data-open-id="workflow-layouts" aria-label="Inspect paper-space layout sheet and portable Windows setup">
-            <img src="assets/cadstrike-layout.png" alt="Paper-space A1 Plan layout sheet showing the apartment floor plan inside a white printable border with scaled viewport, Layers and Properties panels, and PAPER mode toggle" width="1600" height="1000" loading="lazy">
+          <button type="button" class="nv-plate-trigger nv-pair-vitrine" data-open-id="cadstrike-portable" aria-label="Inspect parametric plate and portable Windows setup">
+            <img src="assets/cadstrike-plate.png" alt="CADStrike parametric mechanical mounting plate with counterbored boss, twin mounting holes, rounded perimeter fillets, feature browser, and linear history bar" width="1600" height="900" loading="lazy">
           </button>
           <figcaption class="nv-caption">
-            <h3>Paper-space layouts and portable setup</h3>
-            <p>Compose scaled viewports on A1 or custom sheets, double-click into <strong>MSPACE</strong> through a viewport, configure per-viewport layer freeze, and run <strong>PLOT</strong> or <strong>EXPORTPDF</strong> without leaving the workspace.</p>
-            <p>The Windows ZIP includes <strong>portable.txt</strong> beside <strong>cadstrike.exe</strong>, keeping settings, autosaves, and logs inside <strong>CADStrikeData</strong> with zero external updaters or background telemetry.</p>
+            <h3>Native STEP/IGES/DXF/glTF and portable setup</h3>
+            <p>Exchange exact B-Rep solids via <strong>STEP (AP214/AP242)</strong> and <strong>IGES</strong>, bring in <strong>DXF</strong> sketches and <strong>KiCad</strong> boards, export <strong>STL</strong>, <strong>3MF</strong>, <strong>OBJ</strong>, and <strong>glTF/GLB</strong> meshes, and generate associative 2D orthographic drawings to PDF or DXF.</p>
+            <p>The Windows ZIP ships with <strong>portable.txt</strong> beside <strong>cadstrike.exe</strong>, isolating preferences and recovery snapshots in <strong>CADStrikeData</strong> (or <code>%APPDATA%\CADStrike</code>) with zero telemetry and zero upstream auto-updaters.</p>
           </figcaption>
         </figure>
       </div>
@@ -281,7 +281,7 @@
       <div class="nv-sphere-stage" id="ch-sphere">
         <div class="nv-sphere-editorial">
           <h2 class="nv-sphere-statement">Inside CADStrike</h2>
-          <p>Explore the Rust crates, drafting workflows, and portable packaging architecture behind the desktop workspace.</p>
+          <p>Explore the pure-Rust SolidCore B-Rep kernel, feature workspaces, format translators, and portable Windows architecture behind CADStrike.</p>
           <p class="nv-sphere-controls-note">Drag to rotate. Hover to hold a module still, or select it to inspect specifications.</p>
           <a class="nv-scroll-pill" href="#ch-download">Browse all 15 entries</a>
         </div>
@@ -298,8 +298,8 @@
       </div>
 
       <div class="nv-closing-cta">
-        <h2 class="nv-closing-statement">Start drafting locally</h2>
-        <p>Extract <strong>CADStrike-windows-x64.zip</strong> and launch <strong>cadstrike.exe</strong>. Try typing <strong>line 0,0 @120,0 @0,80 c</strong> at the command line, or open any DXF or DWG drawing straight from disk.</p>
+        <h2 class="nv-closing-statement">Start designing locally</h2>
+        <p>Extract <strong>CADStrike-windows-x64.zip</strong> and launch <strong>cadstrike.exe</strong>. Open a STEP assembly, sketch a parametric bracket with live dimensions, unfold a sheet-metal chassis, or drive designs headlessly over MCP.</p>
         <div class="nv-release-actions">
           <a class="nv-cta-primary nv-cta-lg" id="closing-download-btn" href="https://github.com/Gerbzz/CADStrike/releases/latest" target="_blank" rel="noopener">
             Download CADStrike for Windows x64
@@ -310,19 +310,19 @@
         </div>
 
         <p class="nv-release-meta" id="release-meta">
-          v0.22.2 &middot; Windows x64 portable ZIP &middot; MIT / Apache-2.0 foundation
+          v0.76.0 &middot; Windows x64 portable ZIP &middot; SolidCraft MIT OR Apache-2.0 engine
         </p>
 
         <details class="nv-verify-disclosure">
           <summary>Check your download (SHA-256)</summary>
           <div class="nv-verify-body">
-            <p>Run this command in PowerShell from the download folder. Compare the output against <code>archive_sha256</code> in <code>build-manifest.json</code> attached to the same release.</p>
+            <p>Run this command in PowerShell from the download folder. Compare the output against <code>CADStrike-windows-x64.zip.sha256</code> or <code>archive_sha256</code> in <code>build-manifest.json</code> attached to the same release.</p>
             <div class="nv-code-row">
               <code id="verify-cmd">Get-FileHash .\CADStrike-windows-x64.zip -Algorithm SHA256</code>
               <button type="button" class="nv-copy-btn" id="copy-verify-btn">Copy</button>
             </div>
             <p class="nv-verify-links">
-              <a href="https://github.com/Gerbzz/CADStrike/blob/main/PROJECT.md" target="_blank" rel="noopener">Read Architecture &amp; Release Specs</a>
+              <a href="https://github.com/Gerbzz/CADStrike/blob/main/STRIKE-REDISTRIBUTION-NOTES.md" target="_blank" rel="noopener">Read Brand &amp; Redistribution Compliance Notes</a>
               <a href="https://github.com/Gerbzz/CADStrike/releases" target="_blank" rel="noopener">View all releases &amp; build manifests</a>
             </p>
           </div>
@@ -342,11 +342,11 @@
             <a href="https://github.com/Gerbzz/CADStrike" target="_blank" rel="noopener">GitHub Repository</a>
             <a href="https://github.com/Gerbzz/CADStrike/releases" target="_blank" rel="noopener">Windows Releases</a>
             <a href="https://github.com/Gerbzz/CADStrike/actions/workflows/release-windows.yml" target="_blank" rel="noopener">Windows CI Builds</a>
-            <a href="https://github.com/Gerbzz/CADStrike/blob/main/foundation/ATTRIBUTION.md" target="_blank" rel="noopener">Licenses &amp; Attribution</a>
+            <a href="https://github.com/Gerbzz/CADStrike/blob/main/ATTRIBUTION.md" target="_blank" rel="noopener">Licenses &amp; Attribution</a>
           </nav>
 
           <p class="nv-footer-legal">
-            Foundation based on pinned <a href="https://github.com/storytold/cadcraft" target="_blank" rel="noopener">storytold/cadcraft</a> (MIT OR Apache-2.0; DWG via acadrust under MPL-2.0). Official Windows releases publish <code>build-manifest.json</code> SHA-256 checksums and support Azure Artifact Signing.
+            Engine powered by upstream <a href="https://github.com/tangency-labs/solidcraft" target="_blank" rel="noopener">tangency-labs/solidcraft</a> <code>v0.76.0</code> (MIT OR Apache-2.0). All upstream brand-restricted assets are removed and replaced with first-party PWDS CADStrike branding and clean-room MIT/Apache-2.0 UI icon masters.
           </p>
         </div>
       </footer>
@@ -375,7 +375,7 @@
         </div>
 
         <h2 class="nv-modal-title" id="nv-modal-title">CADStrike</h2>
-        <p class="nv-modal-meta" id="nv-modal-meta">Rust Crate &middot; Pure Rust / egui</p>
+        <p class="nv-modal-meta" id="nv-modal-meta">Rust Crate &middot; SolidCore B-Rep / wgpu</p>
 
         <p class="nv-modal-headline" id="nv-modal-headline"></p>
         <p class="nv-modal-about" id="nv-modal-about"></p>

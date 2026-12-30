@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Status Pin</title>
+  <path d="M32 13 L44 47 L14 47 Z" fill="none" stroke="currentColor" stroke-width="4.0" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="34" cy="24" r="7" fill="currentColor"/>
+</svg>

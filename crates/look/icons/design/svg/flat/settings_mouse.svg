@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Settings Mouse</title>
+  <path d="M12 23 L52 23 M12 36 L52 36 M12 47 L52 47" fill="none" stroke="currentColor" stroke-width="4.0" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="43" cy="23" r="4" fill="currentColor"/>
+  <circle cx="22" cy="47" r="4" fill="currentColor"/>
+</svg>

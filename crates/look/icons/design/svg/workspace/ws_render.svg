@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Ws Render</title>
+  <circle cx="32" cy="34" r="20" fill="#328bd3" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="25" cy="27" r="7" fill="#b9ddf8"/>
+  <path d="M32 6 L32 11 M12 14 L16 18 M52 14 L48 18" fill="none" stroke="#236ead" stroke-width="4.25" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

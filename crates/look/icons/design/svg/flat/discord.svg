@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Discord</title>
+  <path d="M12 16 L52 16 L52 42 L28 42 L18 52 L18 42 L12 42 Z" fill="none" stroke="currentColor" stroke-width="5.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="25" cy="29" r="3" fill="currentColor"/>
+  <circle cx="39" cy="29" r="3" fill="currentColor"/>
+</svg>

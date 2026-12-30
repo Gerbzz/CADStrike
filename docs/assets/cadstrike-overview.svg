@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="960" height="154" viewBox="0 0 960 154" role="img" aria-labelledby="title desc">
   <title id="title">Three core workflows in CADStrike</title>
-  <desc id="desc">Draft with object snaps and constraints, open and save DXF and DWG drawings, and plot paper-space layouts to PDF.</desc>
+  <desc id="desc">Model parametric 3D B-Rep solids, assemble sheet metal and kinematic joints, and detail 2D technical drawings with STEP, DXF, and STL interchange.</desc>
   <defs>
     <linearGradient id="base" x2="1" y2=".35">
       <stop stop-color="#10181d"/>
@@ -23,32 +23,32 @@
     <ellipse fill="url(#sky)" cx="487" cy="39" rx="180" ry="119"/>
     <ellipse fill="url(#teal)" cx="800" cy="42" rx="165" ry="109"/>
     <path fill="none" stroke="#fff" stroke-opacity=".17" d="M320 39v76m320-76v76"/>
-    <g fill="none" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round">
-      <!-- Pillar 1: Drafting set square + snap crosshair -->
+    <g fill="none" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
+      <!-- Pillar 1: 3D B-Rep Isometric Solid -->
       <g stroke="#5eead4">
-        <path d="M132 76h54L132 28z"/>
-        <path d="M144 65h18l-18-16z" stroke-opacity=".72"/>
-        <circle cx="184" cy="34" r="5"/>
-        <path d="M184 24v4m0 12v4m-10-10h4m12 0h4" stroke-width="2.6"/>
+        <path d="M160 24l30 17v34l-30 17-30-17V41z"/>
+        <path d="M130 41l30 17 30-17M160 58v34" stroke-opacity=".85"/>
       </g>
-      <!-- Pillar 2: DXF & DWG drawing frame with dimension ticks -->
+      <!-- Pillar 2: Assemblies & Sheet Metal -->
       <g stroke="#7dd3fc">
-        <rect x="448" y="29" width="64" height="48" rx="9"/>
-        <path d="M458 43h44m-44-5v10m44-10v10" stroke-width="2.8"/>
-        <circle cx="471" cy="61" r="6.5" stroke-width="3"/>
-        <path d="M486 55h14v12h-14z" stroke-width="3"/>
+        <path d="M446 66h28l12-12h28"/>
+        <path d="M474 66V34h12v20"/>
+        <circle cx="460" cy="44" r="9"/>
+        <circle cx="502" cy="38" r="6"/>
+        <path d="M469 44h27" stroke-dasharray="4 5" stroke-width="2.6"/>
       </g>
-      <!-- Pillar 3: Paper-space layout sheet & scaled viewport -->
+      <!-- Pillar 3: 2D Drawings & STEP/DXF -->
       <g stroke="#5eead4">
         <rect x="766" y="29" width="68" height="48" rx="8"/>
-        <rect x="775" y="37" width="38" height="32" rx="3" stroke-width="3"/>
-        <path d="M819 48h8m-8 9h8m-8 9h8" stroke-width="2.8"/>
+        <rect x="775" y="37" width="32" height="28" rx="3" stroke-width="2.8"/>
+        <circle cx="820" cy="47" r="7" stroke-width="2.8"/>
+        <path d="M812 63h16m-16 6h16" stroke-width="2.6"/>
       </g>
     </g>
-    <g text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="28" font-weight="600" fill="#f3fbfa">
-      <text x="160" y="122">Draft &amp; Snap</text>
-      <text x="480" y="122">DXF &amp; DWG</text>
-      <text x="800" y="122">Plot to PDF</text>
+    <g text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="25" font-weight="600" fill="#f3fbfa">
+      <text x="160" y="124">3D B-Rep Solids</text>
+      <text x="480" y="124">Sheet Metal &amp; Joints</text>
+      <text x="800" y="124">2D Drawings &amp; STEP</text>
     </g>
   </g>
   <rect x="1" y="1" width="958" height="152" rx="22" stroke="#314752" stroke-width="2" fill="none"/>

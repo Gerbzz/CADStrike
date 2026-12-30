@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Settings Monitor</title>
+  <path d="M12 24 L52 24 M12 32 L52 32 M12 44 L52 44" fill="none" stroke="currentColor" stroke-width="4.0" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="26" cy="24" r="4" fill="currentColor"/>
+  <circle cx="18" cy="44" r="4" fill="currentColor"/>
+</svg>

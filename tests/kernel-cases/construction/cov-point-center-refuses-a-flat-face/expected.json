@@ -1,0 +1,8 @@
+{
+ "sources": [],
+ "what": "the centre of a flat face",
+ "source": "analytic",
+ "method": "box 40 x 30 x 20 with a corner at the origin (x 0..40, y 0..30, z 0..20): the top is a plane whose outer edge is a rectangle, not one circle: refused",
+ "outcome": "refused",
+ "refusal": "a flat face gives no centre here: pick the round edge instead"
+}
