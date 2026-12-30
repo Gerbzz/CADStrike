@@ -26,14 +26,15 @@ jobs:
   build-windows-x64:
     name: Build CADStrike Windows x64
     runs-on: windows-latest
-    timeout-minutes: 90
+    timeout-minutes: 180
     permissions:
       contents: read
       id-token: write
     env:
-      CARGO_BUILD_JOBS: '2'
+      CARGO_BUILD_JOBS: '3'
       CARGO_INCREMENTAL: '0'
       CARGO_PROFILE_RELEASE_DEBUG: '0'
+      CARGO_PROFILE_RELEASE_LTO: ${{ github.event_name == 'pull_request' && 'false' || 'thin' }}
       CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: '-C target-feature=+crt-static'
     steps:
       - name: Checkout repository
@@ -49,7 +50,7 @@ jobs:
       - name: Restore Cargo cache
         uses: Swatinem/rust-cache@v2
         with:
-          cache-on-failure: false
+          cache-on-failure: true
 
       - name: Set up Python for branding verification
         uses: actions/setup-python@v5
