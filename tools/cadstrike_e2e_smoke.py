@@ -86,7 +86,22 @@ class ControlClient:
 
     def screenshot(self, path: Path) -> Path:
         path.parent.mkdir(parents=True, exist_ok=True)
-        self.call("ui.screenshot", {"path": str(path)})
+        last_err: str | None = None
+        for attempt in range(3):
+            reply = self.call("ui.screenshot", {"path": str(path)}, allow_error=True)
+            if reply.get("ok"):
+                last_err = None
+                break
+            last_err = str(reply.get("error", reply))
+            if "no frame was presented" in last_err.lower() and attempt < 2:
+                time.sleep(0.6)
+                continue
+            break
+        if last_err is not None:
+            if "no frame was presented" in last_err.lower():
+                self.call("ui.render", {"path": str(path)})
+            else:
+                raise RuntimeError(f"ui.screenshot failed: {last_err}")
         if not path.is_file() or path.stat().st_size < 4096:
             raise RuntimeError(f"screenshot missing or unexpectedly small: {path}")
         return path
