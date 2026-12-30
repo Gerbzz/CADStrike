@@ -1,6 +1,6 @@
 /* App surfaces (keep in sync with crates/theme/src/palettes.rs; lint_icons.py checks): --card is the ribbon surface `toolbar` the icons lie on, --bg the page (`panel` in light, `viewport_top` in dark), --line `border`, --fg `text`, --mut `text_dim`. */
 :root{--bg:#fafbfc;--fg:#262a32;--card:#f6f7f9;--line:#d0d4dc;--mut:#525864;--sz:48px}
-body.dark{--bg:#2e3440;--fg:#dee2e8;--card:#272b34;--line:#3f4552;--mut:#a4abb8}
+body.dark{--bg:#121212;--fg:#ffffff;--card:#181818;--line:#2a2a2a;--mut:#b3b3b3}
 body{font:12px system-ui,sans-serif;margin:0;background:var(--bg);color:var(--fg)}
 header{position:sticky;top:0;background:var(--card);border-bottom:1px solid var(--line);padding:6px 12px;z-index:5;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
 h1{font-size:14px;margin:0}.sum{color:var(--mut)}

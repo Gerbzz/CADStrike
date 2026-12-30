@@ -27,8 +27,15 @@ const fn sheet_lines(lines: SheetLines) -> [Color32; 5] {
     let [hidden, centre, line, text] = lines.all();
     [icon_primary(hidden), icon_primary(centre), icon_primary(line), icon_primary(text), icon_primary(text)]
 }
+
+const STRIKE_ORANGE: Color32 = Color32::from_rgb(249, 115, 22);
+
 impl Tokens {
+    /// The three faces of the CADStrike application mark keep their brand colours across themes.
+    pub const BRAND_MARK: [Color32; 3] = [Color32::from_rgb(45, 212, 191), Color32::from_rgb(20, 184, 166), STRIKE_ORANGE];
+
     pub const fn light() -> Tokens {
+        let error = Color32::from_rgb(180, 32, 32);
         Tokens {
             library_highlights: [
                 Color32::from_rgb(190, 45, 45),
@@ -175,7 +182,7 @@ impl Tokens {
             on_accent: Color32::WHITE,
             agent_ok: Color32::from_rgb(76, 194, 122),
             agent_busy: Color32::from_rgb(108, 180, 240),
-            error: Color32::from_rgb(180, 32, 32),
+            error,
             warning: Color32::from_rgb(222, 150, 30),
             icon: Color32::from_rgb(70, 78, 92),
             timeline: Color32::from_rgb(232, 235, 240),
@@ -235,8 +242,7 @@ impl Tokens {
             sketch_halo: Color32::from_rgb(240, 243, 247),
             sketch_point: Color32::BLACK,
             sketch_locked: Color32::from_rgb(0, 140, 60),
-            // The error red (`error`).
-            sketch_conflict: Color32::from_rgb(214, 54, 54),
+            sketch_conflict: error,
             // Sketch dimensions in a muted lavender of their own (driven: a lighter grey-violet),
             // the owner's pick of 12-04, still apart from the blue and black curves for every
             // colour vision mode (#7861).
@@ -380,28 +386,44 @@ impl Tokens {
         t.sketch_footer_icon_size = 15.0;
         t.weight_ring_radius = 24.0;
         t.font_section_tracking = 0.04;
-        t.file_dim = Color32::from_rgb(180, 187, 200);
+        // Keep the review page's colours as RGB literals for lint_icons.py.
+        t.app_bar = Color32::from_rgb(18, 18, 18);
+        t.panel = Color32::from_rgb(24, 24, 24);
+        t.toolbar = Color32::from_rgb(24, 24, 24);
+        t.panel_header = Color32::from_gray(36);
+        t.hover = Color32::from_gray(40);
+        let active = Color32::from_gray(51);
+        t.border = Color32::from_rgb(42, 42, 42);
+        t.control_border = Color32::from_gray(56);
+        t.text = Color32::from_rgb(255, 255, 255);
+        t.text_dim = Color32::from_rgb(179, 179, 179);
+        t.accent = STRIKE_ORANGE;
+        t.accent_soft = Color32::from_rgb(64, 34, 14);
+        // The deeper orange also gives white focus rings and navigation icons 3:1 contrast.
+        t.form_primary = Color32::from_rgb(234, 88, 12);
+        t.selected_bg = t.accent_soft;
+        t.selected_ink = Color32::from_rgb(253, 186, 116);
+
+        t.file_dim = t.text_dim;
         t.file_recovery_well = Color32::from_rgb(92, 68, 32);
-        t.file_background = Color32::from_rgb(31, 35, 43);
-        t.file_surface = Color32::from_rgb(39, 43, 52);
-        t.file_border = Color32::from_rgb(63, 69, 82);
-        t.file_rail = Color32::from_rgb(30, 80, 128);
-        t.file_rail_hover = Color32::from_rgb(46, 99, 149);
-        t.file_primary = Color32::from_rgb(27, 48, 72);
-        t.file_primary_ink = Color32::from_rgb(156, 199, 245);
-        t.file_primary_border = Color32::from_rgb(58, 136, 238);
+        t.file_background = t.app_bar;
+        t.file_surface = t.panel;
+        t.file_border = t.border;
+        t.file_rail = Color32::BLACK;
+        t.file_rail_hover = t.accent_soft;
+        t.file_primary = t.accent_soft;
+        t.file_primary_ink = Color32::from_rgb(251, 146, 60);
+        t.file_primary_border = t.form_primary;
         t.file_recovery = Color32::from_rgb(67, 51, 28);
         t.file_recovery_ink = Color32::from_rgb(245, 204, 137);
         t.file_recovery_border = Color32::from_rgb(115, 88, 43);
-        t.app_bar = Color32::from_rgb(28, 31, 38);
-        t.toolbar = Color32::from_rgb(39, 43, 52);
-        t.panel = Color32::from_rgb(39, 43, 52);
-        t.panel_header = Color32::from_rgb(47, 52, 62);
-        t.border = Color32::from_rgb(63, 69, 82);
-        t.text = Color32::from_rgb(222, 226, 232);
-        t.text_dim = Color32::from_rgb(164, 171, 184);
-        t.accent = Color32::from_rgb(58, 136, 238);
-        t.accent_soft = Color32::from_rgb(42, 70, 110);
+        t.app_bar_text = t.text;
+        t.app_bar_separator = Color32::from_gray(112);
+        t.app_bar_tab_active = active;
+        t.app_bar_hover = t.hover;
+        t.app_bar_hover_subtle = t.panel_header;
+        t.app_bar_hover_button = t.hover;
+        t.app_bar_hover_strong = active;
         t.sketch_accent = icon_primary(strokes::SKETCH_PRIMARY[1]);
         t.surface_accent = Color32::from_rgb(149, 104, 45);
         t.mesh_accent = Color32::from_rgb(133, 113, 0);
@@ -425,60 +447,62 @@ impl Tokens {
         t.render_ink = Color32::from_rgb(224, 116, 174);
         t.render_soft = Color32::from_rgb(64, 35, 54);
         t.tab_on_fill_dark = Color32::BLACK;
-        t.nav_hover = Color32::from_rgb(58, 65, 80);
-        t.nav_press = Color32::from_rgb(70, 78, 96);
-        t.nav_dim = Color32::from_rgb(156, 166, 182);
-        t.nav_viewport = Color32::from_rgb(38, 43, 53);
-        t.nav_tip = Color32::from_rgb(238, 241, 245);
-        t.nav_tip_ink = Color32::from_rgb(27, 36, 48);
-        t.nav_tip_key_border = Color32::from_rgba_unmultiplied_const(128, 140, 160, 153);
-        t.nav_field = Color32::from_rgb(47, 52, 62);
-        t.dialog_body = Color32::from_rgb(39, 43, 52);
-        t.dialog_footer = Color32::from_rgb(47, 52, 62);
-        t.dialog_rule = Color32::from_rgb(53, 59, 71);
-        t.control_fill = Color32::from_rgb(28, 31, 38);
-        t.control_border = Color32::from_rgb(74, 82, 98);
+        t.nav_hover = t.hover;
+        t.nav_press = active;
+        t.nav_dim = t.text_dim;
+        t.nav_viewport = t.app_bar;
+        t.nav_tip = t.panel_header;
+        t.nav_tip_ink = t.text;
+        t.nav_tip_key_border = t.control_border;
+        t.nav_field = t.panel_header;
+        t.dialog_body = t.panel;
+        t.dialog_footer = t.panel_header;
+        t.dialog_rule = t.border;
+        t.control_fill = t.app_bar;
         t.dialog_label = t.text;
-        t.selected_ink = Color32::from_rgb(156, 199, 245);
-        t.selected_bg = Color32::from_rgb(42, 70, 110);
-        t.figure_ground = Color32::from_rgb(28, 31, 38);
-        t.figure_line = Color32::from_rgb(163, 174, 194);
-        t.figure_face_top = Color32::from_rgb(107, 119, 144);
-        t.figure_face_left = Color32::from_rgb(81, 91, 114);
-        t.figure_face_right = Color32::from_rgb(57, 66, 86);
-        t.figure_card = Color32::from_rgb(47, 52, 62);
-        t.figure_accent = Color32::from_rgb(140, 190, 245);
-        t.figure_reference = Color32::from_rgb(232, 194, 74);
+        t.figure_ground = t.app_bar;
+        t.figure_line = t.text_dim;
+        t.figure_face_top = Color32::from_gray(108);
+        t.figure_face_left = Color32::from_gray(80);
+        t.figure_face_right = Color32::from_gray(56);
+        t.figure_card = t.panel_header;
+        t.figure_accent = t.accent;
+        // Amber stays apart from orange under red-green loss and from error red under blue-yellow loss.
+        let amber = Color32::from_rgb(245, 197, 73);
+        t.figure_reference = amber;
         t.figure_axis_x = Color32::from_rgb(242, 122, 122);
         t.figure_axis_y = Color32::from_rgb(98, 212, 142);
         t.figure_axis_z = Color32::from_rgb(108, 168, 247);
         t.figure_ok = Color32::from_rgb(127, 209, 174);
         t.figure_warn = Color32::from_rgb(232, 194, 74);
         t.figure_conflict = Color32::from_rgb(240, 162, 122);
-        t.pref_well = Color32::from_rgb(47, 52, 62);
+        t.pref_well = t.panel_header;
         t.pref_note = Color32::from_rgb(240, 162, 122);
         t.pref_note_fill = Color32::from_rgb(74, 51, 38);
-        t.pref_on_accent = Color32::from_rgb(15, 22, 32);
+        t.pref_on_accent = Color32::BLACK;
         t.pref_ok = Color32::from_rgb(127, 209, 174);
         t.pref_ok_fill = Color32::from_rgb(31, 58, 49);
-        t.pref_disabled = Color32::from_rgb(156, 166, 182);
+        t.pref_disabled = t.text_dim;
         t.construction_geom = icon_primary(strokes::CONSTRUCTION_PRIMARY[1]);
         t.error = Color32::from_rgb(255, 134, 130);
         t.sketch_conflict = t.error;
-        t.warning = Color32::from_rgb(236, 170, 70);
-        t.icon = Color32::from_rgb(208, 214, 226);
-        t.timeline = Color32::from_rgb(33, 37, 45);
-        t.hover = Color32::from_rgb(54, 61, 74);
+        t.warning = amber;
+        t.icon = t.text;
+        t.timeline = t.panel;
         t.hover_edge_halo = Color32::from_rgb(203, 203, 203);
         t.origin_point = Color32::from_rgb(214, 215, 218);
         t.principal_axis_1 = Color32::from_rgb(220, 90, 220);
         t.principal_axis_2 = Color32::from_rgb(120, 235, 225);
         t.principal_axis_3 = Color32::from_rgb(245, 180, 60);
         t.joint_axis = Color32::from_rgb(110, 240, 250);
-        t.viewport_top = Color32::from_rgb(46, 52, 64);
-        t.viewport_bottom = Color32::from_rgb(46, 52, 64);
-        t.grid = Color32::from_rgb(59, 65, 76);
-        t.grid_major = Color32::from_rgb(73, 79, 90);
+        t.navigator_face = Color32::from_gray(240);
+        t.navigator_border = Color32::from_gray(96);
+        t.navigator_text = t.panel;
+        t.navigator_hover = t.selected_ink;
+        t.viewport_top = Color32::from_rgb(18, 18, 18);
+        t.viewport_bottom = t.viewport_top;
+        t.grid = t.panel_header;
+        t.grid_major = Color32::from_gray(51);
         t.body = Color32::from_rgb(170, 174, 181);
         t.body_edge = Color32::from_rgb(16, 16, 18);
         t.isoparm = Color32::from_rgb(84, 86, 90);
@@ -495,18 +519,18 @@ impl Tokens {
         t.dimension_driven = Color32::from_rgb(137, 127, 156);
         t.sketch_point_free = Color32::from_rgb(64, 130, 255);
         t.profile_fill = Color32::from_rgba_unmultiplied_const(120, 150, 200, 40);
-        t.dialog_bg = Color32::from_rgb(39, 43, 52);
-        t.dialog_border = Color32::from_rgb(63, 69, 82);
-        t.chip = Color32::from_rgb(59, 101, 168);
-        t.glyph_bg = Color32::from_rgb(44, 50, 60);
+        t.dialog_bg = t.panel;
+        t.dialog_border = t.border;
+        t.chip = t.accent_soft;
+        t.glyph_bg = t.panel_header;
         t.glyph_edge = Color32::from_rgb(200, 130, 120);
         t.glyph_text = icon_primary(strokes::CONSTRAINT_PRIMARY[1]);
-        t.overlay = Color32::from_rgba_unmultiplied_const(34, 38, 46, 240);
+        t.overlay = Color32::from_rgba_unmultiplied_const(24, 24, 24, 240);
         t.rubber_band = Color32::from_rgb(92, 160, 255);
-        t.timeline_item = Color32::from_rgb(52, 58, 70);
-        t.timeline_item_error = Color32::from_rgb(92, 36, 40);
-        t.timeline_marker = Color32::from_rgb(170, 178, 192);
-        t.field = Color32::from_rgb(30, 34, 41);
+        t.timeline_item = t.panel_header;
+        t.timeline_item_error = Color32::from_rgb(144, 56, 48);
+        t.timeline_marker = t.text_dim;
+        t.field = t.panel_header;
         t.library_highlights = [
             Color32::from_rgb(245, 100, 100),
             Color32::from_rgb(245, 170, 60),
@@ -521,14 +545,13 @@ impl Tokens {
         t.comb_envelope = Color32::from_rgb(195, 130, 255);
         t.comb_teeth = Color32::from_rgb(255, 160, 60);
         t.form_ink = t.text;
-        t.form_dim = Color32::from_rgb(180, 187, 200);
-        t.form_primary = t.accent;
+        t.form_dim = t.text_dim;
         t.form_primary_fill = t.form_primary;
         t.form_error = t.error;
         t.form_error_fill = t.timeline_item_error;
-        t.form_success = Color32::from_rgb(143, 219, 154);
+        t.form_success = Color32::from_rgb(128, 230, 190);
         t.form_success_fill = Color32::from_rgb(44, 74, 51);
-        t.card_fill = Color32::from_rgba_unmultiplied_const(255, 255, 255, 14);
+        t.card_fill = Color32::from_rgba_unmultiplied_const(255, 255, 255, 13);
         t
     }
 

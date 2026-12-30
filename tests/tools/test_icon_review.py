@@ -148,6 +148,13 @@ class IconReviewTest(unittest.TestCase):
         with review_fixture() as (root, design, get, post):
             for name in ('environment_map', 'new', 'draft', 'bounding_solid', 'extend'):
                 shutil.copy2(TOOLS.parent / f'svg/model/{name}.svg', design / f'svg/model/{name}.svg')
+            # The current Draft and Bounding Solid masters have no dashes. Exercise both
+            # dashed paint roles explicitly so an artwork revision cannot drop that coverage.
+            (design / 'svg/model/dashes.svg').write_text(
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
+                '<path d="M8 16L56 16" fill="none" stroke="#236ead" stroke-dasharray="3 5"/>'
+                '<path d="M8 48L56 48" fill="none" stroke="#34465b" stroke-dasharray="3 5"/>'
+                '</svg>', encoding='utf-8')
             with (design / 'aliases.toml').open('a') as aliases:
                 aliases.write('surface_env={master="environment_map",accent="surface"}\n')
             page = get('/')
@@ -169,11 +176,16 @@ class IconReviewTest(unittest.TestCase):
                     if id(node) in mask_nodes and stroke == 'black': continue
                     self.assertTrue(any(role in stroke for role in ('roles-guide-', 'active-3-')), stroke)
                 self.assertNotIn('var(--icon-palette-roles-gap-', svg)
-            self.assertIn('review-environment_map-off-dark-full-disc-env', page)
             def card(icon): return page.split('data-id="' + icon + '"', 1)[1].split('<div class="meta">', 1)[0]
-            self.assertIn('stroke="var(--icon-palette-roles-active-3-', card('bounding_solid'))
+            for icon in ('environment_map', 'surface_env'):
+                clip = f'review-{icon}-off-dark-full-envc'
+                self.assertIn(f'id="{clip}"', card(icon))
+                self.assertIn(f'url(#{clip})', card(icon))
+            self.assertIn('stroke="var(--icon-palette-roles-active-3-', card('dashes'))
+            self.assertIn('stroke="var(--icon-palette-roles-guide-', card('dashes'))
             self.assertIn('stroke="var(--icon-palette-accents-sketch-active-3-', card('extend'))
-            self.assertIn('stroke="var(--icon-palette-roles-guide-', card('draft'))
+            self.assertIn('stroke="var(--icon-palette-roles-guide-', card('bounding_solid'))
+            self.assertIn('fill="var(--icon-palette-roles-active-2-', card('draft'))
 
     def test_live_palette_tokens_save_only_display_colours_and_reject_stale_or_invalid_changes(self):
         with review_fixture() as (root, design, get, post):

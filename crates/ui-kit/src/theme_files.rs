@@ -2148,8 +2148,8 @@ mod tests {
     #[test]
     fn navigation_board_colours_are_themeable_and_roundtrip_on_both_bases() {
         for (base, tokens, colours) in [
-            ("light", Tokens::light(), ["#e9edf2", "#dce2ea", "#8895a7", "#eef1f5", "#1b2430", "#ffffff", "#ffffff"]),
-            ("dark", Tokens::dark(), ["#3a4150", "#464e60", "#7c879a", "#262b35", "#eef1f5", "#1b2430", "#2f343e"]),
+            ("light", Tokens::light(), ["#e9edf2", "#dce2ea", "#566171", "#eef1f5", "#1b2430", "#ffffff", "#ffffff"]),
+            ("dark", Tokens::dark(), ["#282828", "#333333", "#b3b3b3", "#121212", "#242424", "#ffffff", "#242424"]),
         ] {
             for (actual, hex) in
                 [tokens.nav_hover, tokens.nav_press, tokens.nav_dim, tokens.nav_viewport, tokens.nav_tip, tokens.nav_tip_ink, tokens.nav_field]
@@ -2157,6 +2157,9 @@ mod tests {
                     .zip(colours)
             {
                 assert_eq!(actual, parse_color(hex).unwrap(), "{base}: {hex}");
+            }
+            for fill in [tokens.nav_viewport, tokens.nav_field, tokens.nav_hover, tokens.nav_press] {
+                assert!(solidcraft_theme::contrast_ratio(tokens.nav_dim, fill) >= 4.5, "{base}: navigation text on {fill:?}");
             }
             let old = from_value(&json!({"format":FORMAT,"name":"Old","base":base})).unwrap();
             assert_eq!(resolve(&old), tokens, "old themes retain the base's new navigation roles");

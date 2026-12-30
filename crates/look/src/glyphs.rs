@@ -136,10 +136,7 @@ pub fn breadcrumb(p: &egui::Painter, c: egui::Pos2, col: Color32) {
 
 /// The CADStrike geometric emblem in its colours, 20 points high, centred on `c` (the application bar).
 pub fn brand_mark(p: &egui::Painter, c: Pos2) {
-    let teal_light = Color32::from_rgb(45, 212, 191);
-    let teal_mid = Color32::from_rgb(20, 184, 166);
-    let orange_accent = Color32::from_rgb(249, 115, 22);
-    brand_mark_styled(p, c, 20.0, [teal_light, teal_mid, orange_accent], true);
+    brand_mark_styled(p, c, 20.0, solidcraft_theme::Tokens::BRAND_MARK, true);
 }
 
 /// The CADStrike geometric emblem as a single quiet silhouette, without seam lines.

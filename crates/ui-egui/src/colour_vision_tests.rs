@@ -776,7 +776,9 @@ fn left_as_they_are(mode: ColorVision, dark: bool) -> BTreeSet<String> {
     let mut v = vec!["sketch lines: sketch_construction vs sketch_centerline"];
     if mode == ColorVision::Tritan {
         v.push("sketch lines: sketch_lost vs sketch_centerline");
-        v.push(if dark { "timeline: hover vs accent_soft" } else { "timeline: timeline_item vs accent_soft" });
+        if !dark {
+            v.push("timeline: timeline_item vs accent_soft");
+        }
         v.push("selection: sel_face vs preview_add");
     }
     v.into_iter().map(String::from).collect()

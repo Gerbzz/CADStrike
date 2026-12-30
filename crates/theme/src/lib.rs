@@ -1,9 +1,7 @@
-//! SolidCraft's token contract: every colour and size a UI component draws with ([`Tokens`]), SolidCraft's light and
-//! dark values written in code (a dark theme, the default, a blue-grey in the spirit of desktop CAD tools, viewport
-//! #2e3440, and a light one), colour vision modes, tab accents, and the per-thread and per-context theme state a host
-//! sets. With nothing set, components draw with the built-in dark tokens. It holds no data files and knows no theme
-//! file format: a host's theme system resolves its own palettes and hands them over ([`set_custom`],
-//! [`scoped_panel_tokens`], [`set_published`]).
+//! SolidCraft's token contract covers every colour and size a UI component draws with ([`Tokens`]), the built-in light
+//! and dark palettes, colour vision modes, tab accents, and the per-thread and per-context theme state a host sets.
+//! With nothing set, components draw with the charcoal and orange dark palette. The host resolves its own theme
+//! files and hands the palettes to this crate ([`set_custom`], [`scoped_panel_tokens`], [`set_published`]).
 // Display only: drawing, colour and interaction maths that never reaches a design, so the
 // platform's libm is fine here (the workspace bans it elsewhere, #13866).
 #![allow(clippy::disallowed_methods)]
@@ -434,7 +432,7 @@ pub fn file_view_from_theme(t: &mut Tokens, dark: bool, set: impl Fn(&str) -> bo
     let inks = [t.on_accent, t.text, t.panel, t.app_bar, t.form_ink];
     let (rail_set, hover_set) = (set("file_rail"), set("file_rail_hover"));
     if !rail_set {
-        // Deepened toward the theme's darkest colour as the built-in palettes do (Dark's rail ~0.55, Light's ~0.85).
+        // Darken the accent toward the theme's own bar or text colour.
         let (toward, k) = if dark { (t.app_bar, 0.45) } else { (t.text, 0.15) };
         t.file_rail = t.accent.lerp_to_gamma(toward, k);
     }
@@ -2273,6 +2271,36 @@ mod tests {
     }
 
     #[test]
+    fn dark_surfaces_are_neutral_and_keep_small_text_readable() {
+        let t = Tokens::dark();
+        assert_eq!((t.text, t.text_dim), (Color32::WHITE, Color32::from_gray(179)));
+        let check = |grey, surfaces: &[Color32]| {
+            let fill = Color32::from_gray(grey);
+            for &surface in surfaces {
+                assert_eq!(surface, fill);
+            }
+            for ink in [t.text, t.text_dim] {
+                assert!(contrast_ratio(ink, fill) >= 4.5, "{ink:?} on {fill:?}");
+            }
+        };
+        check(0, &[t.file_rail]);
+        check(18, &[t.viewport_top, t.viewport_bottom, t.app_bar, t.control_fill, t.file_background, t.nav_viewport]);
+        check(24, &[t.panel, t.toolbar, t.timeline, t.dialog_bg, t.dialog_body, t.file_surface]);
+        check(
+            36,
+            &[t.panel_header, t.timeline_item, t.dialog_footer, t.field, t.pref_well, t.nav_field, t.nav_tip, composite(t.card_fill, t.dialog_body)],
+        );
+        check(40, &[t.hover, t.nav_hover, t.app_bar_hover]);
+        check(51, &[t.nav_press, t.app_bar_tab_active]);
+        check(42, &[t.border, t.dialog_rule, t.dialog_border, t.file_border]);
+        check(56, &[t.control_border, t.nav_tip_key_border]);
+        for ink in [t.text, t.text_dim, t.accent, t.selected_ink] {
+            assert!(contrast_ratio(ink, t.selected_bg) >= 4.5, "{ink:?} on selection");
+        }
+        assert_eq!(t.selected_bg, t.accent_soft);
+    }
+
+    #[test]
     fn preferences_foreground_pairs_hold_small_text_contrast() {
         for dark in [false, true] {
             for vision in ColorVision::ALL {
@@ -2419,8 +2447,8 @@ mod tests {
             let accent = super::TabAccent::for_ramp(&super::Tokens::light(), ramp);
             assert_eq!(accent.ink != accent.color, ramp == Mesh, "only light Mesh separates ink from fill");
         }
-        // These existing Model values intentionally take precedence over the board's proposal.
-        for (t, values) in [(super::Tokens::light(), [0x2678da, 0x1a507f, 0xd6e6fa]), (super::Tokens::dark(), [0x3a88ee, 0x9cc7f5, 0x2a466e])] {
+        // Model uses the main accent, selected text and soft tint of each built-in palette.
+        for (t, values) in [(super::Tokens::light(), [0x2678da, 0x1a507f, 0xd6e6fa]), (super::Tokens::dark(), [0xf97316, 0xfdba74, 0x40220e])] {
             let [color, ink, soft] = values.map(rgb);
             assert_eq!(super::TabAccent::for_ramp(&t, super::AccentRamp::Main), super::TabAccent { color, ink, soft });
         }
